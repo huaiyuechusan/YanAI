@@ -62,7 +62,7 @@ export function ImportBrowserDialog() {
 
   return (
     <Dialog open={browserOpen} onOpenChange={setBrowserOpen}>
-      <DialogContent showCloseButton={false} className="max-h-[90vh] max-w-5xl rounded-2xl p-6">
+      <DialogContent showCloseButton={false} className="max-h-[90vh] max-w-5xl">
         <DialogHeader className="gap-2">
           <DialogTitle>选择要导入的账号</DialogTitle>
           <DialogDescription className="text-sm leading-6">
@@ -72,17 +72,17 @@ export function ImportBrowserDialog() {
 
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative min-w-[260px]">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-stone-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={fileQuery}
               onChange={(event) => setFileQuery(event.target.value)}
               placeholder="搜索 email 或文件名"
-              className="h-10 rounded-xl border-stone-200 bg-white pl-10"
+              className="pl-9"
             />
           </div>
           <div className="flex items-center gap-2">
             <Select value={pageSize} onValueChange={(value) => setPageSize(value as (typeof PAGE_SIZE_OPTIONS)[number])}>
-              <SelectTrigger className="h-10 w-[120px] rounded-xl border-stone-200 bg-white">
+              <SelectTrigger className="w-[120px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -95,7 +95,7 @@ export function ImportBrowserDialog() {
             </Select>
             <Button
               variant="outline"
-              className="h-10 rounded-xl border-stone-200 bg-white px-4 text-stone-700"
+              className="h-10"
               onClick={() => toggleSelectAllFiltered(!allFilteredSelected)}
             >
               {allFilteredSelected ? "取消全选" : "全选筛选结果"}
@@ -103,28 +103,28 @@ export function ImportBrowserDialog() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-stone-200">
-          <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3 text-sm text-stone-500">
-            <div className="flex items-center gap-3">
+        <div className="overflow-hidden rounded-lg border border-border">
+          <div className="flex items-center justify-between border-b border-border bg-secondary/50 px-4 py-2.5 text-xs font-medium tabular-nums text-muted-foreground">
+            <label className="flex cursor-pointer items-center gap-2.5">
               <Checkbox checked={allFilteredSelected} onCheckedChange={(checked) => toggleSelectAllFiltered(Boolean(checked))} />
               <span>筛选结果 {filteredFiles.length} 个</span>
-            </div>
+            </label>
             <span>已选 {selectedNames.length} 个</span>
           </div>
           <div className="max-h-[420px] overflow-auto">
             {pagedFiles.length === 0 ? (
-              <div className="flex items-center justify-center py-12 text-sm text-stone-400">没有匹配的远程账号</div>
+              <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">没有匹配的远程账号</div>
             ) : (
-              <div className="divide-y divide-stone-100">
+              <div className="divide-y divide-border/70">
                 {pagedFiles.map((item) => (
-                  <label key={item.name} className="flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-stone-50">
+                  <label key={item.name} className="flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-secondary/40">
                     <Checkbox
                       checked={selectedNames.includes(item.name)}
                       onCheckedChange={(checked) => toggleFile(item.name, Boolean(checked))}
                     />
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-medium text-stone-700">{item.email || item.name}</div>
-                      <div className="truncate text-xs text-stone-400">{item.name}</div>
+                      <div className="truncate text-sm font-medium text-foreground">{item.email || item.name}</div>
+                      <div className="truncate font-mono text-xs text-muted-foreground">{item.name}</div>
                     </div>
                   </label>
                 ))}
@@ -133,7 +133,7 @@ export function ImportBrowserDialog() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between text-sm text-stone-500">
+        <div className="flex items-center justify-between text-sm tabular-nums text-muted-foreground">
           <span>
             第 {filteredFiles.length === 0 ? 0 : (safeFilePage - 1) * currentPageSize + 1} -{" "}
             {Math.min(safeFilePage * currentPageSize, filteredFiles.length)} 条，共 {filteredFiles.length} 条
@@ -141,7 +141,7 @@ export function ImportBrowserDialog() {
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
-              className="h-9 rounded-xl border-stone-200 bg-white px-3"
+              size="sm"
               onClick={() => setFilePage(Math.max(1, safeFilePage - 1))}
               disabled={safeFilePage <= 1}
             >
@@ -152,7 +152,7 @@ export function ImportBrowserDialog() {
             </span>
             <Button
               variant="outline"
-              className="h-9 rounded-xl border-stone-200 bg-white px-3"
+              size="sm"
               onClick={() => setFilePage(Math.min(filePageCount, safeFilePage + 1))}
               disabled={safeFilePage >= filePageCount}
             >
@@ -163,15 +163,15 @@ export function ImportBrowserDialog() {
 
         <DialogFooter className="pt-2">
           <Button
-            variant="secondary"
-            className="h-10 rounded-xl bg-stone-100 px-5 text-stone-700 hover:bg-stone-200"
+            variant="outline"
+            className="h-10"
             onClick={() => setBrowserOpen(false)}
             disabled={isStartingImport}
           >
             取消
           </Button>
           <Button
-            className="h-10 rounded-xl bg-stone-950 px-5 text-white hover:bg-stone-800"
+            className="h-10"
             onClick={() => void startImport()}
             disabled={isStartingImport || selectedNames.length === 0}
           >

@@ -179,60 +179,76 @@ function ProfileContent() {
   if (isLoading) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center">
-        <LoaderCircle className="size-5 animate-spin text-rose-400" />
+        <LoaderCircle className="size-5 animate-spin text-primary" />
       </div>
     );
   }
 
   return (
-    <section className="mx-auto w-full max-w-5xl space-y-5">
-      <div className="space-y-1">
-        <div className="text-xs font-semibold tracking-[0.18em] text-rose-400 uppercase">Profile</div>
-        <h1 className="text-2xl font-semibold tracking-tight">个人中心</h1>
+    <section className="mx-auto w-full max-w-5xl space-y-5 pb-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">个人中心</h1>
+        <p className="mt-1 text-sm text-muted-foreground">管理个人资料、可用额度、兑换码与专属生图渠道</p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
-        <Card className="rounded-lg border-white/80 bg-white/80 shadow-sm md:col-span-2">
+        <Card className="md:col-span-2">
           <CardContent className="space-y-5 p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-sm text-stone-500">当前账号</div>
-                <div className="mt-1 text-lg font-semibold text-stone-950">{user?.email}</div>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-muted-foreground">当前账号</div>
+                <div className="mt-1 truncate text-lg font-semibold text-foreground">{user?.email}</div>
               </div>
               <Badge variant={user?.status === "disabled" ? "secondary" : "success"}>
                 {user?.status === "disabled" ? "已禁用" : "正常"}
               </Badge>
             </div>
-            <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-              <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="昵称" className="h-11 rounded-xl border-rose-100 bg-white" />
-              <Button className="h-11 rounded-xl bg-rose-500 text-white hover:bg-rose-600" onClick={() => void handleSave()} disabled={isSaving}>
-                {isSaving ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
-                保存资料
-              </Button>
+            <div className="space-y-1.5">
+              <label htmlFor="profile-name" className="block text-xs font-medium text-foreground">
+                昵称
+              </label>
+              <div className="grid gap-2.5 sm:grid-cols-[1fr_auto]">
+                <Input
+                  id="profile-name"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="输入昵称"
+                />
+                <Button className="h-10" onClick={() => void handleSave()} disabled={isSaving}>
+                  {isSaving ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
+                  保存资料
+                </Button>
+              </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="rounded-lg border-white/80 bg-white/80 shadow-sm">
-          <CardContent className="space-y-2 p-6">
-            <div className="rounded-2xl bg-rose-50 p-3 text-rose-500 w-fit">
-              <Sparkles className="size-5" />
+        <Card>
+          <CardContent className="flex h-full flex-col justify-between gap-4 p-6">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-medium text-muted-foreground">可用额度</span>
+              <Sparkles className="size-4 text-primary" />
             </div>
-            <div className="text-sm text-stone-500">可用额度</div>
-            <div className="text-4xl font-semibold text-rose-600">{user?.quota ?? 0}</div>
-            <div className="text-xs text-stone-400">已消耗 {user?.spent_quota ?? user?.quota_used ?? 0} 点</div>
+            <div>
+              <div className="text-4xl font-semibold tracking-tight tabular-nums text-primary">
+                {user?.quota ?? 0}
+              </div>
+              <div className="mt-1.5 text-xs tabular-nums text-muted-foreground">
+                累计已消耗 {user?.spent_quota ?? user?.quota_used ?? 0} 点
+              </div>
+            </div>
           </CardContent>
         </Card>
       </div>
 
-      <Card className="rounded-lg border-white/80 bg-white/80 shadow-sm">
+      <Card>
         <CardContent className="space-y-5 p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-stone-800">
-              <Waypoints className="size-4 text-rose-500" />
+            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <Waypoints className="size-4 text-primary" />
               个人生图渠道
             </div>
-            <label className="flex items-center gap-2 text-sm font-medium text-stone-700">
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-foreground">
               <Checkbox
                 checked={channelForm.enabled}
                 onCheckedChange={(checked) => setChannelForm((current) => ({ ...current, enabled: checked === true }))}
@@ -241,26 +257,26 @@ function ProfileContent() {
             </label>
           </div>
 
-          <div className="grid gap-3 md:grid-cols-2">
-            <label className="space-y-1.5 text-xs font-semibold text-stone-700">
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="block space-y-1.5 text-xs font-medium text-foreground">
               <span>名称</span>
               <Input
                 value={channelForm.name}
                 onChange={(event) => setChannelForm((current) => ({ ...current, name: event.target.value }))}
                 placeholder="个人生图渠道"
-                className="h-10 rounded-xl border-rose-100 bg-white text-sm font-normal"
+                className="font-normal"
               />
             </label>
-            <label className="space-y-1.5 text-xs font-semibold text-stone-700">
+            <label className="block space-y-1.5 text-xs font-medium text-foreground">
               <span>Base URL</span>
               <Input
                 value={channelForm.base_url}
                 onChange={(event) => setChannelForm((current) => ({ ...current, base_url: event.target.value }))}
                 placeholder="https://api.example.com"
-                className="h-10 rounded-xl border-rose-100 bg-white text-sm font-normal"
+                className="font-normal"
               />
             </label>
-            <label className="space-y-1.5 text-xs font-semibold text-stone-700">
+            <label className="block space-y-1.5 text-xs font-medium text-foreground">
               <span>API Key</span>
               <Input
                 type="password"
@@ -268,44 +284,44 @@ function ProfileContent() {
                 onChange={(event) => setChannelForm((current) => ({ ...current, api_key: event.target.value }))}
                 placeholder={channelForm.hasApiKey ? "留空保留当前密钥" : "sk-..."}
                 autoComplete="new-password"
-                className="h-10 rounded-xl border-rose-100 bg-white text-sm font-normal"
+                className="font-mono font-normal"
               />
             </label>
-            <label className="space-y-1.5 text-xs font-semibold text-stone-700">
+            <label className="block space-y-1.5 text-xs font-medium text-foreground">
               <span>生图超时秒数</span>
               <Input
                 type="number"
                 value={channelForm.timeout}
                 onChange={(event) => setChannelForm((current) => ({ ...current, timeout: event.target.value }))}
                 placeholder={String(DEFAULT_CHANNEL_TIMEOUT)}
-                className="h-10 rounded-xl border-rose-100 bg-white text-sm font-normal"
+                className="font-normal tabular-nums"
               />
             </label>
-            <label className="space-y-1.5 text-xs font-semibold text-stone-700 md:col-span-2">
+            <label className="block space-y-1.5 text-xs font-medium text-foreground md:col-span-2">
               <span>模型</span>
               <Textarea
                 value={channelForm.models}
                 onChange={(event) => setChannelForm((current) => ({ ...current, models: event.target.value }))}
                 placeholder={DEFAULT_CHANNEL_MODELS}
-                className="min-h-20 rounded-xl border-rose-100 bg-white text-sm font-normal"
+                className="min-h-20 font-mono text-xs font-normal"
               />
             </label>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4">
             {channelTestMessage ? (
-              <div className={channelTestMessage.ok ? "text-xs font-medium text-emerald-700" : "text-xs font-medium text-rose-600"}>
+              <div className={channelTestMessage.ok ? "text-xs font-medium text-[#0f6b43]" : "text-xs font-medium text-[#b42d19]"}>
                 {channelTestMessage.text}
               </div>
             ) : (
-              <div className="text-xs text-stone-400">
+              <div className="text-xs text-muted-foreground">
                 {channelForm.hasApiKey ? "已保存密钥" : "未保存密钥"}
               </div>
             )}
             <div className="flex gap-2">
               <Button
                 variant="outline"
-                className="h-10 rounded-xl border-rose-100 bg-white"
+                className="h-10"
                 disabled={isTestingChannel}
                 onClick={() => void handleTestChannel()}
               >
@@ -313,7 +329,7 @@ function ProfileContent() {
                 测试
               </Button>
               <Button
-                className="h-10 rounded-xl bg-rose-500 text-white hover:bg-rose-600"
+                className="h-10"
                 disabled={isSavingChannel}
                 onClick={() => void handleSaveChannel()}
               >
@@ -325,15 +341,21 @@ function ProfileContent() {
         </CardContent>
       </Card>
 
-      <Card className="rounded-lg border-white/80 bg-white/80 shadow-sm">
+      <Card>
         <CardContent className="space-y-4 p-6">
-          <div className="flex items-center gap-2 text-sm font-semibold text-stone-800">
-            <Gift className="size-4 text-rose-500" />
+          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <Gift className="size-4 text-primary" />
             兑换额度
           </div>
-          <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-            <Input value={code} onChange={(event) => setCode(event.target.value)} placeholder="输入兑换码" className="h-11 rounded-xl border-rose-100 bg-white uppercase" />
-            <Button className="h-11 rounded-xl bg-rose-500 text-white hover:bg-rose-600" onClick={() => void handleRedeem()}>
+          <div className="grid gap-2.5 sm:grid-cols-[1fr_auto]">
+            <Input
+              aria-label="兑换码"
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              placeholder="输入兑换码"
+              className="font-mono uppercase"
+            />
+            <Button className="h-10" onClick={() => void handleRedeem()}>
               立即兑换
             </Button>
           </div>
@@ -348,7 +370,7 @@ export default function ProfilePage() {
   if (isCheckingAuth || !session) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center">
-        <LoaderCircle className="size-5 animate-spin text-rose-400" />
+        <LoaderCircle className="size-5 animate-spin text-primary" />
       </div>
     );
   }

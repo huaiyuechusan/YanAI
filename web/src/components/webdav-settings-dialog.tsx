@@ -72,56 +72,51 @@ export function WebDAVSettingsDialog({
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-1">
-          <label className="flex items-center gap-3 rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm text-stone-700">
+          <label className="flex items-center gap-3 rounded-lg border border-border bg-secondary/45 px-3 py-2.5 text-sm text-foreground">
             <Checkbox checked={enabled} onCheckedChange={(checked) => setEnabled(checked === true)} />
             启用自动保存
           </label>
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-stone-700">WebDAV 地址</label>
+            <label className="text-sm font-medium text-foreground">WebDAV 地址</label>
             <Input
               value={url}
               onChange={(event) => setUrl(event.target.value)}
               placeholder="https://example.com/remote.php/dav/files/name"
-              className="h-10 rounded-lg border-stone-200 bg-white"
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-stone-700">公开访问前缀</label>
+            <label className="text-sm font-medium text-foreground">公开访问前缀</label>
             <Input
               value={publicUrl}
               onChange={(event) => setPublicUrl(event.target.value)}
               placeholder="https://cdn.example.com/yanai"
-              className="h-10 rounded-lg border-stone-200 bg-white"
             />
-            <p className="text-xs leading-5 text-stone-500">留空时返回 WebDAV 地址；如 WebDAV 需要鉴权，建议填写可公开访问的 CDN 或分享前缀。</p>
+            <p className="text-xs leading-5 text-muted-foreground">留空时返回 WebDAV 地址；如 WebDAV 需要鉴权，建议填写可公开访问的 CDN 或分享前缀。</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-stone-700">用户名</label>
+              <label className="text-sm font-medium text-foreground">用户名</label>
               <Input
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
-                className="h-10 rounded-lg border-stone-200 bg-white"
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-stone-700">密码</label>
+              <label className="text-sm font-medium text-foreground">密码</label>
               <Input
                 value={password}
                 type="password"
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder={config?.password_set ? "留空则保持原密码" : ""}
-                className="h-10 rounded-lg border-stone-200 bg-white"
               />
             </div>
           </div>
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-stone-700">远程目录</label>
+            <label className="text-sm font-medium text-foreground">远程目录</label>
             <Input
               value={rootPath}
               onChange={(event) => setRootPath(event.target.value)}
               placeholder="YanAI"
-              className="h-10 rounded-lg border-stone-200 bg-white"
             />
           </div>
         </div>

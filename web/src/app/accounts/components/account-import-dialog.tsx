@@ -93,16 +93,16 @@ function MethodCard({
     <button
       type="button"
       onClick={onClick}
-      className="w-full rounded-lg border border-rose-100 bg-white/80 p-0 text-left transition hover:border-rose-200 hover:bg-white"
+      className="w-full cursor-pointer rounded-xl border border-border bg-card p-0 text-left transition hover:border-[var(--yan-border-strong)] hover:bg-secondary/45"
     >
-      <Card className="rounded-lg border-0 bg-transparent shadow-none">
+      <Card className="rounded-xl border-0 bg-transparent shadow-none">
         <CardContent className="flex items-start gap-4 p-4">
-          <div className="rounded-xl bg-stone-100 p-3 text-stone-700">
+          <div className="rounded-lg bg-secondary p-2.5 text-foreground">
             <Icon className="size-5" />
           </div>
           <div className="space-y-1">
-            <div className="text-sm font-semibold text-stone-900">{title}</div>
-            <div className="text-sm leading-6 text-stone-500">{description}</div>
+            <div className="text-sm font-semibold text-foreground">{title}</div>
+            <div className="text-sm leading-6 text-muted-foreground">{description}</div>
           </div>
         </CardContent>
       </Card>
@@ -276,32 +276,31 @@ export function AccountImportDialog({ disabled, onImported }: AccountImportDialo
             <button
               type="button"
               onClick={() => setMethod("menu")}
-              className="inline-flex items-center gap-1 text-sm text-stone-500 transition hover:text-stone-800"
+              className="inline-flex cursor-pointer items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
             >
               <ArrowLeft className="size-4" />
               返回导入方式
             </button>
-            <span className="text-xs text-stone-400">当前识别 {tokenCount} 个 Token</span>
+            <span className="text-xs tabular-nums text-muted-foreground">当前识别 {tokenCount} 个 Token</span>
           </div>
           <div className="space-y-2">
-            <label className="text-sm font-medium text-stone-700">Access Token 列表</label>
+            <label className="text-sm font-medium text-foreground">Access Token 列表</label>
             <Textarea
               placeholder="每行一个 Access Token..."
               value={tokenInput}
               onChange={(event) => setTokenInput(event.target.value)}
-              className="min-h-56 resize-none rounded-xl border-stone-200"
+              className="min-h-56 resize-none"
             />
           </div>
-          <div className="rounded-lg border border-dashed border-rose-100 bg-rose-50/45 p-4">
+          <div className="rounded-xl border border-dashed border-border bg-secondary/50 p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1">
-                <div className="text-sm font-medium text-stone-800">从 TXT 文件导入</div>
-                <div className="text-sm leading-6 text-stone-500">支持 `.txt`，文件内容也是一行一个 Token。</div>
+                <div className="text-sm font-medium text-foreground">从 TXT 文件导入</div>
+                <div className="text-sm leading-6 text-muted-foreground">支持 `.txt`，文件内容也是一行一个 Token。</div>
               </div>
               <Button
                 type="button"
                 variant="outline"
-                className="rounded-xl border-stone-200 bg-white"
                 onClick={() => txtInputRef.current?.click()}
                 disabled={isSubmitting}
               >
@@ -327,38 +326,38 @@ export function AccountImportDialog({ disabled, onImported }: AccountImportDialo
           <button
             type="button"
             onClick={() => setMethod("menu")}
-            className="inline-flex items-center gap-1 text-sm text-stone-500 transition hover:text-stone-800"
+            className="inline-flex cursor-pointer items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
           >
             <ArrowLeft className="size-4" />
             返回导入方式
           </button>
-          <div className="rounded-lg border border-rose-100 bg-rose-50/45 p-4 text-sm leading-6 text-stone-600">
+          <div className="rounded-xl border border-border bg-secondary/50 p-4 text-sm leading-6 text-muted-foreground">
             打开
             {" "}
             <a
               href={sessionUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 font-medium text-stone-900 underline underline-offset-4"
+              className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4"
             >
               {sessionUrl}
               <ExternalLink className="size-3.5" />
             </a>
             ，复制页面返回的完整 JSON，系统会自动提取其中的 `accessToken` 导入。
           </div>
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
+          <div className="rounded-xl border border-amber-200/80 bg-[#fef4e4] p-4 text-sm leading-6 text-[#9a5a08]">
             <div className="font-medium">风险提示</div>
             <div>
               不要使用自己的大号，尽量使用不常用的小号进行导入，避免出现封号风险。本项目不承担任何封号风险责任。
             </div>
           </div>
           <div className="space-y-2">
-            <label className="text-sm font-medium text-stone-700">Session JSON</label>
+            <label className="text-sm font-medium text-foreground">Session JSON</label>
             <Textarea
               placeholder='粘贴完整 JSON，例如包含 "accessToken" 的对象...'
               value={sessionInput}
               onChange={(event) => setSessionInput(event.target.value)}
-              className="min-h-56 resize-none rounded-xl border-stone-200 font-mono text-xs"
+              className="min-h-56 resize-none font-mono text-xs"
             />
           </div>
         </div>
@@ -371,21 +370,21 @@ export function AccountImportDialog({ disabled, onImported }: AccountImportDialo
           <button
             type="button"
             onClick={() => setMethod("menu")}
-            className="inline-flex items-center gap-1 text-sm text-stone-500 transition hover:text-stone-800"
+            className="inline-flex cursor-pointer items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
           >
             <ArrowLeft className="size-4" />
             返回导入方式
           </button>
-          <div className="rounded-lg border border-dashed border-rose-100 bg-rose-50/45 p-5">
-            <div className="space-y-2">
-              <div className="text-sm font-medium text-stone-800">多选本地 CPA JSON 文件</div>
-              <div className="text-sm leading-6 text-stone-500">
+          <div className="rounded-lg border border-dashed border-border bg-secondary/40 p-5">
+            <div className="space-y-1.5">
+              <div className="text-sm font-medium text-foreground">多选本地 CPA JSON 文件</div>
+              <div className="text-sm leading-6 text-muted-foreground">
                 每个文件应为一个 JSON 对象。系统会从对象中自动提取 `access_token` 或 `accessToken`，
               </div>
             </div>
             <Button
               type="button"
-              className="mt-4 rounded-xl bg-stone-950 text-white hover:bg-stone-800"
+              className="mt-4"
               onClick={() => cpaInputRef.current?.click()}
               disabled={isSubmitting}
             >
@@ -402,7 +401,7 @@ export function AccountImportDialog({ disabled, onImported }: AccountImportDialo
             onChange={(event) => void handleCpaSelected(event)}
           />
           {pendingCpaImport ? (
-            <div className="rounded-lg border border-rose-100 bg-white/80 p-4 text-sm leading-6 text-stone-600">
+            <div className="rounded-xl border border-border bg-secondary/45 p-4 text-sm leading-6 text-muted-foreground">
               最近一次读取到 {pendingCpaImport.parsedFileCount} 个 Token
               {pendingCpaImport.errorCount > 0 ? `，另有 ${pendingCpaImport.errorCount} 个文件未提取成功` : ""}。
             </div>
@@ -460,15 +459,11 @@ export function AccountImportDialog({ disabled, onImported }: AccountImportDialo
   return (
     <>
       <Dialog open={open} onOpenChange={handleOpenChange}>
-        <Button
-          className="h-10 rounded-xl bg-stone-950 px-4 text-white hover:bg-stone-800"
-          onClick={() => setOpen(true)}
-          disabled={disabled}
-        >
+        <Button className="h-10" onClick={() => setOpen(true)} disabled={disabled}>
           <Upload className="size-4" />
           导入
         </Button>
-        <DialogContent showCloseButton={false} className="rounded-2xl p-6">
+        <DialogContent showCloseButton={false}>
           <DialogHeader className="gap-2">
             <DialogTitle>
               {method === "menu"
@@ -494,8 +489,8 @@ export function AccountImportDialog({ disabled, onImported }: AccountImportDialo
 
           <DialogFooter className="pt-2">
             <Button
-              variant="secondary"
-              className="h-10 rounded-xl bg-stone-100 px-5 text-stone-700 hover:bg-stone-200"
+              variant="outline"
+              className="h-10"
               onClick={() => setOpen(false)}
               disabled={footerDisabled}
             >
@@ -503,7 +498,7 @@ export function AccountImportDialog({ disabled, onImported }: AccountImportDialo
             </Button>
             {method === "token" ? (
               <Button
-                className="h-10 rounded-xl bg-stone-950 px-5 text-white hover:bg-stone-800"
+                className="h-10"
                 onClick={() => void handleImportTokenText()}
                 disabled={footerDisabled}
               >
@@ -513,7 +508,7 @@ export function AccountImportDialog({ disabled, onImported }: AccountImportDialo
             ) : null}
             {method === "session" ? (
               <Button
-                className="h-10 rounded-xl bg-stone-950 px-5 text-white hover:bg-stone-800"
+                className="h-10"
                 onClick={() => void handleImportSessionJson()}
                 disabled={footerDisabled}
               >
@@ -523,10 +518,7 @@ export function AccountImportDialog({ disabled, onImported }: AccountImportDialo
             ) : null}
             {method === "cpa" ? (
               <Button
-                className={cn(
-                  "h-10 rounded-xl bg-stone-950 px-5 text-white hover:bg-stone-800",
-                  !pendingCpaImport ? "hidden" : "",
-                )}
+                className={cn("h-10", !pendingCpaImport ? "hidden" : "")}
                 onClick={() => setConfirmOpen(true)}
                 disabled={footerDisabled || !pendingCpaImport}
               >
@@ -538,7 +530,7 @@ export function AccountImportDialog({ disabled, onImported }: AccountImportDialo
       </Dialog>
 
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <DialogContent className="rounded-2xl p-6">
+        <DialogContent>
           <DialogHeader className="gap-2">
             <DialogTitle>确认导入 CPA Token</DialogTitle>
             <DialogDescription className="text-sm leading-6">
@@ -552,15 +544,15 @@ export function AccountImportDialog({ disabled, onImported }: AccountImportDialo
           </DialogHeader>
           <DialogFooter className="pt-2">
             <Button
-              variant="secondary"
-              className="h-10 rounded-xl bg-stone-100 px-5 text-stone-700 hover:bg-stone-200"
+              variant="outline"
+              className="h-10"
               onClick={() => setConfirmOpen(false)}
               disabled={isSubmitting}
             >
               返回
             </Button>
             <Button
-              className="h-10 rounded-xl bg-stone-950 px-5 text-white hover:bg-stone-800"
+              className="h-10"
               onClick={() => void submitTokens(pendingCpaImport?.tokens ?? [], "CPA JSON 导入完成")}
               disabled={isSubmitting || !pendingCpaImport}
             >

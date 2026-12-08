@@ -32,7 +32,7 @@ export function CPAPoolDialog() {
 
   return (
     <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-      <DialogContent showCloseButton={false} className="rounded-2xl p-6">
+      <DialogContent showCloseButton={false}>
         <DialogHeader className="gap-2">
           <DialogTitle>{editingPool ? "编辑连接" : "添加连接"}</DialogTitle>
           <DialogDescription className="text-sm leading-6">
@@ -40,30 +40,28 @@ export function CPAPoolDialog() {
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-stone-700">名称（可选）</label>
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium text-foreground">名称（可选）</label>
             <Input
               value={formName}
               onChange={(event) => setFormName(event.target.value)}
               placeholder="例如：主号池、备用池"
-              className="h-11 rounded-xl border-stone-200 bg-white"
             />
           </div>
-          <div className="space-y-2">
-            <label className="flex items-center gap-1.5 text-sm font-medium text-stone-700">
-              <Link2 className="size-3.5" />
+          <div className="space-y-1.5">
+            <label className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+              <Link2 className="size-3.5 text-muted-foreground" />
               CPA 地址
             </label>
             <Input
               value={formBaseUrl}
               onChange={(event) => setFormBaseUrl(event.target.value)}
               placeholder="http://your-cpa-host:8317"
-              className="h-11 rounded-xl border-stone-200 bg-white"
             />
           </div>
-          <div className="space-y-2">
-            <label className="flex items-center gap-1.5 text-sm font-medium text-stone-700">
-              <Unplug className="size-3.5" />
+          <div className="space-y-1.5">
+            <label className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+              <Unplug className="size-3.5 text-muted-foreground" />
               Management Secret Key
             </label>
             <div className="relative">
@@ -72,11 +70,12 @@ export function CPAPoolDialog() {
                 value={formSecretKey}
                 onChange={(event) => setFormSecretKey(event.target.value)}
                 placeholder={editingPool ? "留空则不修改密钥" : "CPA 管理密钥"}
-                className="h-11 rounded-xl border-stone-200 bg-white pr-10"
+                className="pr-10"
               />
               <button
                 type="button"
-                className="absolute top-1/2 right-3 -translate-y-1/2 text-stone-400 transition hover:text-stone-600"
+                aria-label={showSecret ? "隐藏密钥" : "显示密钥"}
+                className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer text-muted-foreground transition-colors hover:text-foreground"
                 onClick={() => setShowSecret(!showSecret)}
               >
                 {showSecret ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -86,15 +85,15 @@ export function CPAPoolDialog() {
         </div>
         <DialogFooter className="pt-2">
           <Button
-            variant="secondary"
-            className="h-10 rounded-xl bg-stone-100 px-5 text-stone-700 hover:bg-stone-200"
+            variant="outline"
+            className="h-10"
             onClick={() => setDialogOpen(false)}
             disabled={isSavingPool}
           >
             取消
           </Button>
           <Button
-            className="h-10 rounded-xl bg-stone-950 px-5 text-white hover:bg-stone-800"
+            className="h-10"
             onClick={() => void savePool()}
             disabled={isSavingPool}
           >

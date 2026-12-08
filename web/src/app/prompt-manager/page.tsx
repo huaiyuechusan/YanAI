@@ -436,76 +436,71 @@ function PromptManagerContent({ session }: { session: StoredAuthSession }) {
   const formPreviewUrl = resolveApiAssetUrl(form.preview);
 
   return (
-    <section className="space-y-5">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="space-y-1">
-          <div className="text-xs font-semibold tracking-[0.18em] text-stone-500 uppercase">Prompts</div>
-          <h1 className="text-2xl font-semibold tracking-tight">{isAdmin ? "提示词管理" : "我的提示词"}</h1>
-          <p className="text-sm text-stone-500">
-            {isAdmin ? "审核用户提交的提示词，维护公共提示词库。" : "创建、分享和提交自己的提示词，审核通过后会进入公共库。"}
+    <section className="space-y-5 pb-6">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{isAdmin ? "提示词管理" : "我的提示词"}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {isAdmin ? "审核用户提交的提示词，维护公共提示词库" : "创建、分享和提交自己的提示词，审核通过后会进入公共库"}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            onClick={() => setShareDialogOpen(true)}
-            className="h-10 rounded-xl border-stone-200 bg-white px-4 text-stone-700"
-          >
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={() => setShareDialogOpen(true)} className="h-10">
             <Upload className="size-4" />
             导入分享
           </Button>
-          <Button variant="outline" onClick={() => void loadPrompts()} disabled={isLoading} className="h-10 rounded-xl border-stone-200 bg-white px-4 text-stone-700">
+          <Button variant="outline" onClick={() => void loadPrompts()} disabled={isLoading} className="h-10">
             <RefreshCw className={cn("size-4", isLoading && "animate-spin")} />
             刷新
           </Button>
-          <Button onClick={openCreateDialog} className="h-10 rounded-xl bg-stone-950 px-4 text-white hover:bg-stone-800">
+          <Button onClick={openCreateDialog} className="h-10">
             <Plus className="size-4" />
             {isAdmin ? "添加公共提示词" : "添加提示词"}
           </Button>
         </div>
       </div>
 
-      <div className="yan-panel flex flex-col gap-3 rounded-lg p-4">
+      <div className="yan-panel flex flex-col gap-3 rounded-xl p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-stone-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="搜索标题、作者、分类或提示词内容"
-              className="h-10 rounded-xl border-stone-200 bg-stone-50 pl-9 shadow-none focus-visible:bg-white"
+              className="pl-9"
             />
           </div>
-          <div className="text-sm text-stone-500">共 {items.length} 条，当前 {filteredItems.length} 条</div>
+          <div className="text-sm tabular-nums text-muted-foreground">共 {items.length} 条，当前 {filteredItems.length} 条</div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
           {categories.map((item) => (
             <button
               key={item}
               type="button"
               onClick={() => setCategory(item)}
               className={cn(
-                "h-9 rounded-full border px-3 text-xs font-medium transition",
+                "h-8 cursor-pointer rounded-lg border px-3 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/35",
                 category === item
-                  ? "border-stone-900 bg-stone-950 text-white"
-                  : "border-stone-200 bg-white text-stone-600 hover:border-stone-300 hover:text-stone-900",
+                  ? "border-[var(--yan-ink)] bg-[var(--yan-ink)] text-white"
+                  : "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground",
               )}
             >
               {item}
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
           {statusFilters.map((item) => (
             <button
               key={item}
               type="button"
               onClick={() => setStatusFilter(item)}
               className={cn(
-                "h-9 rounded-full border px-3 text-xs font-medium transition",
+                "h-8 cursor-pointer rounded-lg border px-3 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/35",
                 statusFilter === item
-                  ? "border-rose-200 bg-rose-50 text-rose-700"
-                  : "border-stone-200 bg-white text-stone-600 hover:border-stone-300 hover:text-stone-900",
+                  ? "border-primary/30 bg-accent font-semibold text-accent-foreground"
+                  : "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground",
               )}
             >
               {item}
@@ -515,16 +510,16 @@ function PromptManagerContent({ session }: { session: StoredAuthSession }) {
       </div>
 
       {isLoading ? (
-        <div className="flex min-h-[320px] items-center justify-center text-sm text-stone-500">
-          <LoaderCircle className="mr-2 size-4 animate-spin" />
+        <div className="flex min-h-[320px] items-center justify-center text-sm text-muted-foreground">
+          <LoaderCircle className="mr-2 size-4 animate-spin text-primary" />
           正在加载提示词
         </div>
       ) : filteredItems.length === 0 ? (
-        <div className="flex min-h-[320px] items-center justify-center rounded-lg border border-dashed border-rose-100 bg-white/60 text-sm text-stone-500">
+        <div className="flex min-h-[320px] items-center justify-center rounded-xl border border-dashed border-border bg-card text-sm text-muted-foreground">
           没有找到提示词
         </div>
       ) : (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filteredItems.map((item) => {
             const previewUrl = resolveApiAssetUrl(item.preview);
             const status = promptStatus(item);
@@ -533,56 +528,56 @@ function PromptManagerContent({ session }: { session: StoredAuthSession }) {
             const canSubmit = !isAdmin && (status === "personal" || status === "rejected");
             const canReview = isAdmin && status === "submitted";
             return (
-              <article key={item.id} className="overflow-hidden rounded-lg border border-stone-200 bg-white shadow-sm">
-                <div className="aspect-[4/3] bg-stone-100">
+              <article key={item.id} className="overflow-hidden rounded-xl border border-border bg-card shadow-[var(--yan-shadow-rest)]">
+                <div className="aspect-[4/3] bg-secondary">
                   {previewUrl ? (
                     <img src={previewUrl} alt={`${item.title} 示例图`} className="h-full w-full object-cover" loading="lazy" />
                   ) : (
-                    <div className="flex h-full items-center justify-center text-stone-400">
+                    <div className="flex h-full items-center justify-center text-muted-foreground">
                       <ImagePlus className="size-8" />
                     </div>
                   )}
                 </div>
-                <div className="flex min-h-[230px] flex-col gap-3 p-4">
-                  <div className="flex flex-wrap gap-2">
+                <div className="flex min-h-[220px] flex-col gap-3 p-4">
+                  <div className="flex flex-wrap gap-1.5">
                     <Badge variant={normalizeMode(item.mode) === "edit" ? "info" : "success"}>{modeLabel(item.mode)}</Badge>
                     <Badge variant={statusBadgeVariant(status)}>{statusLabel(status)}</Badge>
                     <Badge variant="outline">{categoryLabel(item)}</Badge>
                   </div>
                   <div className="min-w-0">
-                    <h2 className="line-clamp-2 text-sm font-semibold leading-5 text-stone-950">{item.title}</h2>
-                    {item.description ? <p className="mt-1 truncate text-xs text-stone-400">{item.description}</p> : null}
-                    <p className="mt-2 line-clamp-4 text-xs leading-5 text-stone-500">{summarizePrompt(item.prompt)}</p>
+                    <h2 className="line-clamp-2 text-sm font-semibold leading-5 text-foreground">{item.title}</h2>
+                    {item.description ? <p className="mt-1 truncate text-xs text-muted-foreground">{item.description}</p> : null}
+                    <p className="mt-2 line-clamp-4 text-xs leading-5 text-muted-foreground">{summarizePrompt(item.prompt)}</p>
                     {status === "rejected" && item.rejection_reason ? (
-                      <p className="mt-2 line-clamp-2 rounded-lg bg-rose-50 px-2 py-1.5 text-xs leading-5 text-rose-600">
+                      <p className="mt-2 line-clamp-2 rounded-lg border border-red-200/80 bg-[#feece8] px-2.5 py-1.5 text-xs leading-5 text-[#b42d19]">
                         {item.rejection_reason}
                       </p>
                     ) : null}
                   </div>
-                  <div className="mt-auto flex items-center justify-between gap-2">
-                    <div className="min-w-0 truncate text-xs text-stone-400">
+                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/60 pt-3">
+                    <div className="min-w-0 truncate text-xs text-muted-foreground">
                       {item.owner_name ? `${item.owner_name} · ` : ""}
                       {item.author || "未署名"}
                     </div>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <Button variant="ghost" size="icon" className="size-8 rounded-lg text-stone-500 hover:bg-stone-100" onClick={() => void copyPrompt(item)} aria-label="复制提示词" title="复制提示词">
-                        <Copy className="size-4" />
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      <Button variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-foreground" onClick={() => void copyPrompt(item)} aria-label="复制提示词" title="复制提示词">
+                        <Copy className="size-3.5" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="size-8 rounded-lg text-stone-500 hover:bg-stone-100" onClick={() => void sharePromptItem(item)} aria-label="分享提示词" title="分享提示词">
-                        <Share2 className="size-4" />
+                      <Button variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-foreground" onClick={() => void sharePromptItem(item)} aria-label="分享提示词" title="分享提示词">
+                        <Share2 className="size-3.5" />
                       </Button>
                       {canSubmit ? (
-                        <Button variant="ghost" size="icon" className="size-8 rounded-lg text-amber-600 hover:bg-amber-50" onClick={() => void handleSubmitForReview(item)} aria-label="提交审核" title="提交审核">
-                          <Upload className="size-4" />
+                        <Button variant="ghost" size="icon" className="size-8 text-amber-700 hover:bg-amber-50" onClick={() => void handleSubmitForReview(item)} aria-label="提交审核" title="提交审核">
+                          <Upload className="size-3.5" />
                         </Button>
                       ) : null}
                       {canReview ? (
                         <>
-                          <Button variant="ghost" size="icon" className="size-8 rounded-lg text-emerald-600 hover:bg-emerald-50" onClick={() => void handleApprove(item)} aria-label="通过审核" title="通过审核">
-                            <CheckCircle2 className="size-4" />
+                          <Button variant="ghost" size="icon" className="size-8 text-emerald-700 hover:bg-emerald-50" onClick={() => void handleApprove(item)} aria-label="通过审核" title="通过审核">
+                            <CheckCircle2 className="size-3.5" />
                           </Button>
-                          <Button variant="ghost" size="icon" className="size-8 rounded-lg text-rose-600 hover:bg-rose-50" onClick={() => void handleReject(item)} aria-label="驳回提示词" title="驳回提示词">
-                            <XCircle className="size-4" />
+                          <Button variant="ghost" size="icon" className="size-8 text-[#b42d19] hover:bg-[#feece8]" onClick={() => void handleReject(item)} aria-label="驳回提示词" title="驳回提示词">
+                            <XCircle className="size-3.5" />
                           </Button>
                         </>
                       ) : null}
@@ -590,23 +585,23 @@ function PromptManagerContent({ session }: { session: StoredAuthSession }) {
                         variant="ghost"
                         size="icon"
                         disabled={!editable}
-                        className="size-8 rounded-lg text-stone-500 hover:bg-stone-100 disabled:cursor-not-allowed disabled:text-stone-300"
+                        className="size-8 text-muted-foreground hover:text-foreground disabled:opacity-40"
                         onClick={() => openEditDialog(item)}
                         aria-label="编辑提示词"
                         title="编辑提示词"
                       >
-                        <Pencil className="size-4" />
+                        <Pencil className="size-3.5" />
                       </Button>
                       <Button
                         variant="ghost"
                         size="icon"
                         disabled={!removable}
-                        className="size-8 rounded-lg text-rose-500 hover:bg-rose-50 disabled:cursor-not-allowed disabled:text-stone-300"
+                        className="size-8 text-[#b42d19] hover:bg-[#feece8] hover:text-[#962212] disabled:opacity-40"
                         onClick={() => void handleDelete(item)}
                         aria-label="删除提示词"
                         title="删除提示词"
                       >
-                        <Trash2 className="size-4" />
+                        <Trash2 className="size-3.5" />
                       </Button>
                     </div>
                   </div>
@@ -618,16 +613,16 @@ function PromptManagerContent({ session }: { session: StoredAuthSession }) {
       )}
 
       <Dialog open={shareDialogOpen} onOpenChange={setShareDialogOpen}>
-        <DialogContent className="w-[min(94vw,560px)] max-w-none rounded-lg p-0">
-          <DialogHeader className="border-b border-stone-200 px-5 pt-5 pb-4 sm:px-6">
-            <DialogTitle className="text-xl font-semibold text-stone-950">导入分享提示词</DialogTitle>
-            <DialogDescription className="text-stone-500">
+        <DialogContent className="w-[min(94vw,560px)] max-w-none p-0">
+          <DialogHeader className="border-b border-border px-5 pt-5 pb-4 sm:px-6">
+            <DialogTitle>导入分享提示词</DialogTitle>
+            <DialogDescription>
               粘贴别人分享的链接或分享 ID，确认后会导入到{isAdmin ? "公共提示词库" : "我的提示词"}。
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 px-5 py-5 sm:px-6">
             <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-stone-500">分享链接 / ID</span>
+              <span className="text-xs font-medium text-foreground">分享链接 / ID</span>
               <Input
                 value={shareInput}
                 onChange={(event) => {
@@ -635,26 +630,25 @@ function PromptManagerContent({ session }: { session: StoredAuthSession }) {
                   setSharePreview(null);
                 }}
                 placeholder="例如 https://.../prompt-manager?share=xxxx"
-                className="h-10 rounded-xl border-stone-200"
               />
             </label>
             {sharePreview ? (
-              <div className="rounded-lg border border-rose-100 bg-rose-50/45 p-4">
-                <div className="mb-2 flex flex-wrap gap-2">
+              <div className="rounded-lg border border-border bg-secondary/45 p-4">
+                <div className="mb-2 flex flex-wrap gap-1.5">
                   <Badge variant={normalizeMode(sharePreview.mode) === "edit" ? "info" : "success"}>
                     {modeLabel(sharePreview.mode)}
                   </Badge>
                   <Badge variant="outline">{categoryLabel(sharePreview)}</Badge>
                 </div>
-                <div className="text-sm font-semibold text-stone-950">{sharePreview.title}</div>
-                <p className="mt-2 line-clamp-3 text-xs leading-5 text-stone-500">
+                <div className="text-sm font-semibold text-foreground">{sharePreview.title}</div>
+                <p className="mt-2 line-clamp-3 text-xs leading-5 text-muted-foreground">
                   {sharePreview.description || summarizePrompt(sharePreview.prompt)}
                 </p>
               </div>
             ) : null}
           </div>
-          <div className="flex justify-end gap-2 border-t border-stone-200 px-5 py-4 sm:px-6">
-            <Button type="button" variant="outline" onClick={() => setShareDialogOpen(false)} className="h-10 rounded-xl border-stone-200 bg-white px-4">
+          <div className="flex justify-end gap-2 border-t border-border px-5 py-4 sm:px-6">
+            <Button type="button" variant="outline" onClick={() => setShareDialogOpen(false)} className="h-10">
               取消
             </Button>
             <Button
@@ -662,7 +656,7 @@ function PromptManagerContent({ session }: { session: StoredAuthSession }) {
               variant="outline"
               onClick={() => void loadSharePreview(shareInput)}
               disabled={isImportingShare || !shareInput.trim()}
-              className="h-10 rounded-xl border-stone-200 bg-white px-4"
+              className="h-10"
             >
               {isImportingShare ? <LoaderCircle className="size-4 animate-spin" /> : <Search className="size-4" />}
               预览
@@ -671,7 +665,7 @@ function PromptManagerContent({ session }: { session: StoredAuthSession }) {
               type="button"
               onClick={() => void handleImportShare()}
               disabled={isImportingShare || !shareInput.trim()}
-              className="h-10 rounded-xl bg-stone-950 px-4 text-white hover:bg-stone-800"
+              className="h-10"
             >
               {isImportingShare ? <LoaderCircle className="size-4 animate-spin" /> : null}
               导入
@@ -681,12 +675,10 @@ function PromptManagerContent({ session }: { session: StoredAuthSession }) {
       </Dialog>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="flex max-h-[88vh] w-[min(94vw,860px)] max-w-none flex-col overflow-hidden rounded-lg p-0">
-          <DialogHeader className="border-b border-stone-200 px-5 pt-5 pb-4 sm:px-6">
-            <DialogTitle className="text-xl font-semibold text-stone-950">
-              {editingItem ? "编辑提示词" : "添加提示词"}
-            </DialogTitle>
-            <DialogDescription className="text-stone-500">
+        <DialogContent className="flex max-h-[88vh] w-[min(94vw,860px)] max-w-none flex-col overflow-hidden p-0">
+          <DialogHeader className="border-b border-border px-5 pt-5 pb-4 sm:px-6">
+            <DialogTitle>{editingItem ? "编辑提示词" : "添加提示词"}</DialogTitle>
+            <DialogDescription>
               标题、卡片描述、提示词和示例图会同步到画图页。
             </DialogDescription>
           </DialogHeader>
@@ -694,18 +686,18 @@ function PromptManagerContent({ session }: { session: StoredAuthSession }) {
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
               <div className="space-y-4">
                 <label className="block space-y-1.5">
-                  <span className="text-xs font-medium text-stone-500">标题</span>
-                  <Input value={form.title} onChange={(event) => updateForm({ title: event.target.value })} className="h-10 rounded-xl border-stone-200" />
+                  <span className="text-xs font-medium text-foreground">标题</span>
+                  <Input value={form.title} onChange={(event) => updateForm({ title: event.target.value })} />
                 </label>
                 <label className="block space-y-1.5">
-                  <span className="text-xs font-medium text-stone-500">卡片描述</span>
-                  <Input value={form.description} onChange={(event) => updateForm({ description: event.target.value })} className="h-10 rounded-xl border-stone-200" />
+                  <span className="text-xs font-medium text-foreground">卡片描述</span>
+                  <Input value={form.description} onChange={(event) => updateForm({ description: event.target.value })} />
                 </label>
                 <div className="grid gap-3 sm:grid-cols-3">
                   <label className="block space-y-1.5">
-                    <span className="text-xs font-medium text-stone-500">模式</span>
+                    <span className="text-xs font-medium text-foreground">模式</span>
                     <Select value={form.mode} onValueChange={(value) => updateForm({ mode: normalizeMode(value) })}>
-                      <SelectTrigger className="h-10 rounded-xl border-stone-200 shadow-none">
+                      <SelectTrigger>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -715,52 +707,52 @@ function PromptManagerContent({ session }: { session: StoredAuthSession }) {
                     </Select>
                   </label>
                   <label className="block space-y-1.5">
-                    <span className="text-xs font-medium text-stone-500">分类</span>
-                    <Input value={form.category} onChange={(event) => updateForm({ category: event.target.value })} className="h-10 rounded-xl border-stone-200" />
+                    <span className="text-xs font-medium text-foreground">分类</span>
+                    <Input value={form.category} onChange={(event) => updateForm({ category: event.target.value })} />
                   </label>
                   <label className="block space-y-1.5">
-                    <span className="text-xs font-medium text-stone-500">子分类</span>
-                    <Input value={form.sub_category} onChange={(event) => updateForm({ sub_category: event.target.value })} className="h-10 rounded-xl border-stone-200" />
+                    <span className="text-xs font-medium text-foreground">子分类</span>
+                    <Input value={form.sub_category} onChange={(event) => updateForm({ sub_category: event.target.value })} />
                   </label>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="block space-y-1.5">
-                    <span className="text-xs font-medium text-stone-500">默认比例</span>
-                    <Input value={form.image_size} onChange={(event) => updateForm({ image_size: event.target.value })} placeholder="例如 4:3、1:1，留空为未指定" className="h-10 rounded-xl border-stone-200" />
+                    <span className="text-xs font-medium text-foreground">默认比例</span>
+                    <Input value={form.image_size} onChange={(event) => updateForm({ image_size: event.target.value })} placeholder="例如 4:3、1:1，留空为未指定" />
                   </label>
                   <label className="block space-y-1.5">
-                    <span className="text-xs font-medium text-stone-500">默认张数</span>
-                    <Input value={form.image_count} onChange={(event) => updateForm({ image_count: event.target.value })} placeholder="例如 1，留空则不覆盖" className="h-10 rounded-xl border-stone-200" />
+                    <span className="text-xs font-medium text-foreground">默认张数</span>
+                    <Input value={form.image_count} onChange={(event) => updateForm({ image_count: event.target.value })} placeholder="例如 1，留空则不覆盖" />
                   </label>
                 </div>
                 <label className="block space-y-1.5">
-                  <span className="text-xs font-medium text-stone-500">提示词</span>
+                  <span className="text-xs font-medium text-foreground">提示词</span>
                   <Textarea
                     value={form.prompt}
                     onChange={(event) => updateForm({ prompt: event.target.value })}
-                    className="min-h-[260px] resize-y rounded-xl border-stone-200 text-sm leading-6"
+                    className="min-h-[240px] resize-y text-sm leading-6"
                   />
                 </label>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="block space-y-1.5">
-                    <span className="text-xs font-medium text-stone-500">作者</span>
-                    <Input value={form.author} onChange={(event) => updateForm({ author: event.target.value })} className="h-10 rounded-xl border-stone-200" />
+                    <span className="text-xs font-medium text-foreground">作者</span>
+                    <Input value={form.author} onChange={(event) => updateForm({ author: event.target.value })} />
                   </label>
                   <label className="block space-y-1.5">
-                    <span className="text-xs font-medium text-stone-500">来源链接</span>
-                    <Input value={form.link} onChange={(event) => updateForm({ link: event.target.value })} className="h-10 rounded-xl border-stone-200" />
+                    <span className="text-xs font-medium text-foreground">来源链接</span>
+                    <Input value={form.link} onChange={(event) => updateForm({ link: event.target.value })} />
                   </label>
                 </div>
               </div>
               <div className="space-y-4">
                 <input ref={uploadInputRef} type="file" accept="image/*" className="hidden" onChange={(event) => void handleUpload(event)} />
                 <div className="space-y-2">
-                  <span className="text-xs font-medium text-stone-500">示例图</span>
-                  <div className="aspect-[4/3] overflow-hidden rounded-lg border border-stone-200 bg-stone-100">
+                  <span className="text-xs font-medium text-foreground">示例图</span>
+                  <div className="aspect-[4/3] overflow-hidden rounded-lg border border-border bg-secondary">
                     {formPreviewUrl ? (
                       <img src={formPreviewUrl} alt="示例图预览" className="h-full w-full object-cover" />
                     ) : (
-                      <div className="flex h-full items-center justify-center text-stone-400">
+                      <div className="flex h-full items-center justify-center text-muted-foreground">
                         <ImagePlus className="size-8" />
                       </div>
                     )}
@@ -770,32 +762,32 @@ function PromptManagerContent({ session }: { session: StoredAuthSession }) {
                     variant="outline"
                     onClick={() => uploadInputRef.current?.click()}
                     disabled={isUploading}
-                    className="h-10 w-full rounded-xl border-stone-200 bg-white"
+                    className="h-10 w-full"
                   >
                     {isUploading ? <LoaderCircle className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
                     上传示例图
                   </Button>
                 </div>
                 <label className="block space-y-1.5">
-                  <span className="text-xs font-medium text-stone-500">示例图 URL</span>
-                  <Input value={form.preview} onChange={(event) => updateForm({ preview: event.target.value })} className="h-10 rounded-xl border-stone-200" />
+                  <span className="text-xs font-medium text-foreground">示例图 URL</span>
+                  <Input value={form.preview} onChange={(event) => updateForm({ preview: event.target.value })} />
                 </label>
                 <label className="block space-y-1.5">
-                  <span className="text-xs font-medium text-stone-500">参考图 URL</span>
+                  <span className="text-xs font-medium text-foreground">参考图 URL</span>
                   <Textarea
                     value={form.reference_image_urls}
                     onChange={(event) => updateForm({ reference_image_urls: event.target.value })}
-                    className="min-h-[132px] resize-y rounded-xl border-stone-200 text-sm leading-6"
+                    className="min-h-[132px] resize-y text-sm leading-6"
                   />
                 </label>
               </div>
             </div>
           </div>
-          <div className="flex justify-end gap-2 border-t border-stone-200 px-5 py-4 sm:px-6">
-            <Button type="button" variant="outline" onClick={() => setDialogOpen(false)} className="h-10 rounded-xl border-stone-200 bg-white px-4">
+          <div className="flex justify-end gap-2 border-t border-border px-5 py-4 sm:px-6">
+            <Button type="button" variant="outline" onClick={() => setDialogOpen(false)} className="h-10">
               取消
             </Button>
-            <Button type="button" onClick={() => void handleSubmit()} disabled={isSaving} className="h-10 rounded-xl bg-stone-950 px-4 text-white hover:bg-stone-800">
+            <Button type="button" onClick={() => void handleSubmit()} disabled={isSaving} className="h-10">
               {isSaving ? <LoaderCircle className="size-4 animate-spin" /> : null}
               保存
             </Button>
@@ -809,7 +801,7 @@ function PromptManagerContent({ session }: { session: StoredAuthSession }) {
 export default function PromptManagerPage() {
   const { isCheckingAuth, session } = useAuthGuard();
   if (isCheckingAuth || !session) {
-    return <div className="flex min-h-[40vh] items-center justify-center"><LoaderCircle className="size-5 animate-spin text-stone-400" /></div>;
+    return <div className="flex min-h-[40vh] items-center justify-center"><LoaderCircle className="size-5 animate-spin text-primary" /></div>;
   }
   return <PromptManagerContent session={session} />;
 }

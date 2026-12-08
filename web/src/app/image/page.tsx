@@ -1,27 +1,18 @@
 "use client";
 
-import {
-  type CSSProperties,
-  type PointerEvent as ReactPointerEvent,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import {
-  LoaderCircle,
-  Menu,
-  Plus,
-  Search,
-  Trash2,
-} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LoaderCircle, PanelLeft, PanelLeftClose, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 
 import { ImageComposer } from "@/app/image/components/image-composer";
-import { ImageResults, type ImageLightboxItem } from "@/app/image/components/image-results";
+import {
+  ImageResults,
+  type ImageLightboxItem,
+  type InspirationPresetPayload,
+} from "@/app/image/components/image-results";
 import { ImageSidebar } from "@/app/image/components/image-sidebar";
 import { ImageLightbox } from "@/components/image-lightbox";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -30,7 +21,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { editImage, fetchAccounts, fetchMe, generateImage, type Account } from "@/lib/api";
 import { resolveApiAssetUrl } from "@/lib/assets";
 import { useAuthGuard } from "@/lib/use-auth-guard";
@@ -55,13 +45,6 @@ import type { StoredAuthSession } from "@/store/auth";
 
 const ACTIVE_CONVERSATION_STORAGE_KEY = "chatgpt2api:image_active_conversation_id";
 const IMAGE_SIZE_STORAGE_KEY = "chatgpt2api:image_last_size";
-const COMPOSER_PANEL_WIDTH_STORAGE_KEY = "chatgpt2api:image_composer_panel_width";
-const COMPOSER_PANEL_DEFAULT_WIDTH = 420;
-const COMPOSER_PANEL_MIN_WIDTH = 360;
-const COMPOSER_PANEL_MAX_WIDTH = 720;
-const COMPOSER_GRID_LEFT_WIDTH = 300;
-const COMPOSER_GRID_GAP_WIDTH = 12;
-const COMPOSER_RESULTS_MIN_WIDTH = 520;
 const activeConversationQueueIds = new Set<string>();
 
 type PreparedReferenceImage = {
@@ -75,10 +58,10 @@ function getScopedStorageKey(baseKey: string, ownerKey: string) {
 
 function buildConversationTitle(prompt: string) {
   const trimmed = prompt.trim();
-  if (trimmed.length <= 12) {
+  if (trimmed.length <= 14) {
     return trimmed;
   }
-  return `${trimmed.slice(0, 12)}...`;
+  return `${trimmed.slice(0, 14)}...`;
 }
 
 function formatConversationTime(value: string) {
@@ -320,19 +303,17 @@ async function recoverConversationHistory(
 function ImagePageContent({ session }: { session: StoredAuthSession }) {
   const didLoadQuotaRef = useRef(false);
   const conversationsRef = useRef<ImageConversation[]>([]);
-  const imageStudioGridRef = useRef<HTMLElement>(null);
   const resultsViewportRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const composerPanelWidthRef = useRef(COMPOSER_PANEL_DEFAULT_WIDTH);
-  const composerPanelDragRef = useRef<{ startX: number; startWidth: number } | null>(null);
 
   const [workspaceSearch, setWorkspaceSearch] = useState("");
   const [imagePrompt, setImagePrompt] = useState("");
   const [imageCount, setImageCount] = useState("1");
   const [imageMode, setImageMode] = useState<ImageConversationMode>("generate");
   const [imageSize, setImageSize] = useState("");
-  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isDesktopHistoryOpen, setIsDesktopHistoryOpen] = useState(false);
+  const [isMobileHistoryOpen, setIsMobileHistoryOpen] = useState(false);
   const [referenceImageFiles, setReferenceImageFiles] = useState<File[]>([]);
   const [referenceImages, setReferenceImages] = useState<StoredReferenceImage[]>([]);
   const [conversations, setConversations] = useState<ImageConversation[]>([]);
@@ -343,8 +324,6 @@ function ImagePageContent({ session }: { session: StoredAuthSession }) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const [deleteConfirm, setDeleteConfirm] = useState<{ type: "one"; id: string } | { type: "all" } | null>(null);
-  const [composerPanelWidth, setComposerPanelWidth] = useState(COMPOSER_PANEL_DEFAULT_WIDTH);
-  const [isComposerPanelResizing, setIsComposerPanelResizing] = useState(false);
 
   const isAdmin = session.role === "admin";
   const imageConversationOwnerKey = useMemo(() => getImageConversationOwnerKey(session), [session]);
@@ -374,7 +353,8 @@ function ImagePageContent({ session }: { session: StoredAuthSession }) {
     [conversations, workspaceSearch],
   );
   const workspaceStats = useMemo(() => getWorkspaceStats(conversations), [conversations]);
-  const deleteConfirmTitle = deleteConfirm?.type === "all" ? "清空历史记录" : deleteConfirm?.type === "one" ? "删除对话" : "";
+  const deleteConfirmTitle =
+    deleteConfirm?.type === "all" ? "清空历史记录" : deleteConfirm?.type === "one" ? "删除对话" : "";
   const deleteConfirmDescription =
     deleteConfirm?.type === "all"
       ? "确认删除全部图片历史记录吗？删除后无法恢复。"
@@ -382,117 +362,9 @@ function ImagePageContent({ session }: { session: StoredAuthSession }) {
         ? "确认删除这条图片对话吗？删除后无法恢复。"
         : "";
 
-  const getComposerPanelWidthBounds = useCallback(() => {
-    const gridWidth =
-      imageStudioGridRef.current?.getBoundingClientRect().width ??
-      (typeof window !== "undefined" ? window.innerWidth : 0);
-    const maxByGrid =
-      gridWidth - COMPOSER_GRID_LEFT_WIDTH - COMPOSER_GRID_GAP_WIDTH * 2 - COMPOSER_RESULTS_MIN_WIDTH;
-    const maxWidth =
-      Number.isFinite(maxByGrid) && maxByGrid > 0
-        ? Math.min(COMPOSER_PANEL_MAX_WIDTH, Math.max(COMPOSER_PANEL_MIN_WIDTH, maxByGrid))
-        : COMPOSER_PANEL_MAX_WIDTH;
-
-    return {
-      min: COMPOSER_PANEL_MIN_WIDTH,
-      max: maxWidth,
-    };
-  }, []);
-
-  const clampComposerPanelWidth = useCallback(
-    (nextWidth: number) => {
-      const { min, max } = getComposerPanelWidthBounds();
-      return Math.round(Math.min(max, Math.max(min, nextWidth)));
-    },
-    [getComposerPanelWidthBounds],
-  );
-
-  const updateComposerPanelWidth = useCallback(
-    (nextWidth: number) => {
-      const clampedWidth = clampComposerPanelWidth(nextWidth);
-      composerPanelWidthRef.current = clampedWidth;
-      setComposerPanelWidth(clampedWidth);
-      return clampedWidth;
-    },
-    [clampComposerPanelWidth],
-  );
-
-  const imageStudioGridStyle = useMemo(
-    () =>
-      ({
-        "--image-composer-panel-width": `${composerPanelWidth}px`,
-      }) as CSSProperties,
-    [composerPanelWidth],
-  );
-
-  const handleComposerPanelResizeStart = useCallback((event: ReactPointerEvent<HTMLButtonElement>) => {
-    event.preventDefault();
-    composerPanelDragRef.current = {
-      startX: event.clientX,
-      startWidth: composerPanelWidthRef.current,
-    };
-    setIsComposerPanelResizing(true);
-  }, []);
-
   useEffect(() => {
     conversationsRef.current = conversations;
   }, [conversations]);
-
-  useEffect(() => {
-    const storedWidth = Number(window.localStorage.getItem(COMPOSER_PANEL_WIDTH_STORAGE_KEY));
-    if (Number.isFinite(storedWidth) && storedWidth > 0) {
-      updateComposerPanelWidth(storedWidth);
-    }
-  }, [updateComposerPanelWidth]);
-
-  useEffect(() => {
-    const handleResize = () => {
-      updateComposerPanelWidth(composerPanelWidthRef.current);
-    };
-
-    window.addEventListener("resize", handleResize);
-    return () => {
-      window.removeEventListener("resize", handleResize);
-    };
-  }, [updateComposerPanelWidth]);
-
-  useEffect(() => {
-    if (!isComposerPanelResizing) {
-      return;
-    }
-
-    const previousCursor = document.body.style.cursor;
-    const previousUserSelect = document.body.style.userSelect;
-    document.body.style.cursor = "col-resize";
-    document.body.style.userSelect = "none";
-
-    const handlePointerMove = (event: PointerEvent) => {
-      const dragState = composerPanelDragRef.current;
-      if (!dragState) {
-        return;
-      }
-
-      updateComposerPanelWidth(dragState.startWidth - (event.clientX - dragState.startX));
-    };
-
-    const handlePointerEnd = () => {
-      setIsComposerPanelResizing(false);
-      composerPanelDragRef.current = null;
-      window.localStorage.setItem(COMPOSER_PANEL_WIDTH_STORAGE_KEY, String(composerPanelWidthRef.current));
-    };
-
-    window.addEventListener("pointermove", handlePointerMove);
-    window.addEventListener("pointerup", handlePointerEnd);
-    window.addEventListener("pointercancel", handlePointerEnd);
-
-    return () => {
-      window.removeEventListener("pointermove", handlePointerMove);
-      window.removeEventListener("pointerup", handlePointerEnd);
-      window.removeEventListener("pointercancel", handlePointerEnd);
-      document.body.style.cursor = previousCursor;
-      document.body.style.userSelect = previousUserSelect;
-    };
-  }, [isComposerPanelResizing, updateComposerPanelWidth]);
 
   useEffect(() => {
     let cancelled = false;
@@ -612,10 +484,7 @@ function ImagePageContent({ session }: { session: StoredAuthSession }) {
   }, [selectedConversation?.updatedAt, selectedConversation?.turns.length, selectedConversation]);
 
   useEffect(() => {
-    if (typeof window === "undefined") {
-      return;
-    }
-    if (isLoadingHistory) {
+    if (typeof window === "undefined" || isLoadingHistory) {
       return;
     }
 
@@ -627,10 +496,7 @@ function ImagePageContent({ session }: { session: StoredAuthSession }) {
   }, [activeConversationStorageKey, isLoadingHistory, selectedConversationId]);
 
   useEffect(() => {
-    if (typeof window === "undefined") {
-      return;
-    }
-    if (isLoadingHistory) {
+    if (typeof window === "undefined" || isLoadingHistory) {
       return;
     }
 
@@ -702,6 +568,16 @@ function ImagePageContent({ session }: { session: StoredAuthSession }) {
     textareaRef.current?.focus();
   };
 
+  const handleApplyInspiration = (preset: InspirationPresetPayload) => {
+    setImageMode(preset.mode);
+    setImagePrompt(preset.prompt);
+    if (preset.imageSize) {
+      setImageSize(preset.imageSize);
+    }
+    toast.success(`已填入「${preset.title}」提示词`);
+    window.requestAnimationFrame(() => textareaRef.current?.focus());
+  };
+
   const handleDeleteConversation = async (id: string) => {
     const nextConversations = conversations.filter((item) => item.id !== id);
     conversationsRef.current = nextConversations;
@@ -737,12 +613,12 @@ function ImagePageContent({ session }: { session: StoredAuthSession }) {
   };
 
   const openDeleteConversationConfirm = (id: string) => {
-    setIsHistoryOpen(false);
+    setIsMobileHistoryOpen(false);
     setDeleteConfirm({ type: "one", id });
   };
 
   const openClearHistoryConfirm = () => {
-    setIsHistoryOpen(false);
+    setIsMobileHistoryOpen(false);
     setDeleteConfirm({ type: "all" });
   };
 
@@ -992,9 +868,7 @@ function ImagePageContent({ session }: { session: StoredAuthSession }) {
           (item): item is PromiseFulfilledResult<StoredImage> => item.status === "fulfilled",
         ).length;
         const resumedFailedCount = settled.length - resumedSuccessCount;
-        const existingSuccessCount = queuedTurn.images.filter((image) => image.status === "success").length;
         const existingFailedCount = queuedTurn.images.filter((image) => image.status === "error").length;
-        const successCount = existingSuccessCount + resumedSuccessCount;
         const failedCount = existingFailedCount + resumedFailedCount;
 
         await updateConversation(conversationId, (current) => {
@@ -1125,7 +999,7 @@ function ImagePageContent({ session }: { session: StoredAuthSession }) {
     if (targetStats.running > 0 || targetStats.queued > 1) {
       toast.success("已加入当前对话队列");
     } else if (!targetConversation) {
-      toast.success("已创建新对话并开始处理");
+      toast.success("已创建新对话并开始绘制");
     } else {
       toast.success("已发送到当前对话");
     }
@@ -1133,41 +1007,45 @@ function ImagePageContent({ session }: { session: StoredAuthSession }) {
 
   return (
     <>
-      <section
-        ref={imageStudioGridRef}
-        style={imageStudioGridStyle}
-        className="grid h-full min-h-0 w-full grid-cols-1 gap-3 overflow-y-auto lg:grid-cols-[300px_minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[300px_minmax(0,1fr)_var(--image-composer-panel-width)]"
-      >
-        <div className="yan-panel hidden min-h-0 overflow-hidden rounded-lg lg:row-span-2 lg:flex xl:row-span-1">
-          <ImageStudioSidebar
-            conversations={filteredConversations}
-            isLoadingHistory={isLoadingHistory}
-            selectedConversationId={selectedConversationId}
-            availableQuota={availableQuota}
-            onCreateDraft={handleCreateDraft}
-            onClearHistory={openClearHistoryConfirm}
-            onSelectConversation={setSelectedConversationId}
-            onDeleteConversation={openDeleteConversationConfirm}
-            formatConversationTime={formatConversationTime}
-          />
-        </div>
-
-        <Dialog open={isHistoryOpen} onOpenChange={setIsHistoryOpen}>
-          <DialogContent className="flex h-[88vh] w-[92vw] max-w-[430px] flex-col overflow-hidden rounded-lg p-0">
-            <DialogTitle className="sr-only">历史记录</DialogTitle>
+      <section className="flex h-full min-h-0 w-full overflow-hidden bg-background">
+        {/* Desktop Collapsible History Drawer (Zero dead empty column by default) */}
+        {isDesktopHistoryOpen ? (
+          <div className="hidden h-full w-[280px] shrink-0 border-r border-border bg-card lg:flex">
             <ImageStudioSidebar
               conversations={filteredConversations}
               isLoadingHistory={isLoadingHistory}
               selectedConversationId={selectedConversationId}
               availableQuota={availableQuota}
+              searchQuery={workspaceSearch}
+              onSearchChange={setWorkspaceSearch}
+              onCreateDraft={handleCreateDraft}
+              onClearHistory={openClearHistoryConfirm}
+              onSelectConversation={setSelectedConversationId}
+              onDeleteConversation={openDeleteConversationConfirm}
+              formatConversationTime={formatConversationTime}
+            />
+          </div>
+        ) : null}
+
+        {/* Mobile History Dialog */}
+        <Dialog open={isMobileHistoryOpen} onOpenChange={setIsMobileHistoryOpen}>
+          <DialogContent className="flex h-[86vh] w-[92vw] max-w-[400px] flex-col overflow-hidden rounded-2xl p-0">
+            <DialogTitle className="sr-only">历史会话记录</DialogTitle>
+            <ImageStudioSidebar
+              conversations={filteredConversations}
+              isLoadingHistory={isLoadingHistory}
+              selectedConversationId={selectedConversationId}
+              availableQuota={availableQuota}
+              searchQuery={workspaceSearch}
+              onSearchChange={setWorkspaceSearch}
               onCreateDraft={() => {
                 handleCreateDraft();
-                setIsHistoryOpen(false);
+                setIsMobileHistoryOpen(false);
               }}
               onClearHistory={openClearHistoryConfirm}
               onSelectConversation={(id) => {
                 setSelectedConversationId(id);
-                setIsHistoryOpen(false);
+                setIsMobileHistoryOpen(false);
               }}
               onDeleteConversation={openDeleteConversationConfirm}
               formatConversationTime={formatConversationTime}
@@ -1175,114 +1053,120 @@ function ImagePageContent({ session }: { session: StoredAuthSession }) {
           </DialogContent>
         </Dialog>
 
-        <div className="flex min-h-0 flex-col gap-3 overflow-hidden">
-          <div className="flex items-center justify-between gap-2 lg:hidden">
-            <Button
-              variant="outline"
-              className="h-10 flex-1 rounded-lg border-rose-100 bg-white/75 text-stone-700 shadow-sm"
-              onClick={() => setIsHistoryOpen(true)}
-            >
-              <Menu className="mr-2 size-4" />
-              历史记录 ({conversations.length})
-            </Button>
-            <Button className="h-10 rounded-lg text-white shadow-sm" onClick={handleCreateDraft}>
-              <Plus className="size-4" />
-              新建
-            </Button>
-            <Button
-              variant="outline"
-              className="h-10 rounded-lg border-rose-100 bg-white/75 px-3 text-stone-600 shadow-sm"
-              onClick={openClearHistoryConfirm}
-              disabled={conversations.length === 0}
-            >
-              <Trash2 className="size-4" />
-            </Button>
-          </div>
+        {/* Main Full-Bleed Gallery Stage + Floating Bottom Composer */}
+        <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+          {/* Quiet Integrated Studio Bar */}
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border/80 bg-background/90 px-4 py-2.5 backdrop-blur-sm sm:px-6 lg:px-8">
+            <div className="flex min-w-0 items-center gap-2.5">
+              {/* Desktop sidebar toggle */}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsDesktopHistoryOpen((open) => !open)}
+                className="hidden h-8 rounded-full px-3 lg:inline-flex"
+              >
+                {isDesktopHistoryOpen ? <PanelLeftClose className="size-3.5" /> : <PanelLeft className="size-3.5" />}
+                <span>历史记录</span>
+                <span className="font-mono text-[11px] tabular-nums text-muted-foreground">({conversations.length})</span>
+              </Button>
 
-          <header className="yan-panel flex min-h-16 flex-col gap-3 rounded-lg px-4 py-3 md:flex-row md:items-center">
-            <div className="min-w-0 flex-1">
-              <h1 className="truncate text-2xl font-bold tracking-tight text-stone-950">月光影像创作台</h1>
-              <p className="mt-1 truncate text-sm text-stone-500">
-                gpt-image-2 · 创作队列 {workspaceStats.active} · 当前空间 颜AI Studio
-              </p>
+              {/* Mobile sidebar toggle */}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsMobileHistoryOpen(true)}
+                className="h-8 rounded-full px-3 lg:hidden"
+              >
+                <PanelLeft className="size-3.5" />
+                <span>历史 ({conversations.length})</span>
+              </Button>
+
+              {selectedConversation ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleCreateDraft}
+                  className="h-8 rounded-full px-3"
+                >
+                  <Plus className="size-3.5" />
+                  <span>新对话</span>
+                </Button>
+              ) : null}
+
+              <div className="hidden h-4 w-px bg-border sm:block" />
+
+              <div className="min-w-0">
+                <h1 className="truncate text-sm font-semibold tracking-tight text-foreground">
+                  {selectedConversation ? selectedConversation.title : "影像画廊工作台"}
+                </h1>
+              </div>
             </div>
-            <label className="relative w-full md:max-w-[360px]">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-stone-400" />
-              <input
-                value={workspaceSearch}
-                onChange={(event) => setWorkspaceSearch(event.target.value)}
-                placeholder="搜索作品、提示词、会话"
-                className="h-10 w-full rounded-lg border border-[var(--yan-border)] bg-white/72 pl-9 pr-3 text-sm text-stone-700 outline-none transition placeholder:text-stone-400 focus:border-rose-200 focus:bg-white focus:ring-4 focus:ring-rose-100/60"
-              />
-            </label>
-          </header>
 
-          <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
-            <WorkspaceMetric label="今日生成" value={workspaceStats.todayGenerated} />
-            <WorkspaceMetric label="成功率" value={workspaceStats.successRate} />
-            <WorkspaceMetric label="处理中" value={workspaceStats.active} />
-            <WorkspaceMetric label="历史作品" value={workspaceStats.successImages} />
+            <div className="flex items-center gap-3 text-xs tabular-nums text-muted-foreground">
+              <div className="hidden items-center gap-3 md:flex">
+                <span>
+                  今日 <strong className="font-semibold text-foreground">{workspaceStats.todayGenerated}</strong>
+                </span>
+                <span aria-hidden="true" className="text-border">·</span>
+                <span>
+                  成功率 <strong className="font-semibold text-foreground">{workspaceStats.successRate}</strong>
+                </span>
+                <span aria-hidden="true" className="text-border">·</span>
+                <span>
+                  总计 <strong className="font-semibold text-foreground">{workspaceStats.successImages}</strong>
+                </span>
+                <span aria-hidden="true" className="text-border">·</span>
+              </div>
+
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs">
+                <span className="text-muted-foreground">可用额度</span>
+                <strong className="font-mono font-semibold text-foreground">{availableQuota}</strong>
+              </span>
+            </div>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-hidden">
-            <div ref={resultsViewportRef} className="yan-panel h-full min-h-0 overflow-y-auto rounded-lg">
-              <div className="sticky top-0 z-10 flex items-center justify-between border-b border-rose-100/70 bg-white/72 px-4 py-3 backdrop-blur-xl">
-                <div className="min-w-0">
-                  <h2 className="text-base font-bold text-stone-950">生成画面</h2>
-                  <p className="truncate text-sm text-stone-500">
-                    {selectedConversation ? `${selectedConversation.turns.length} 轮创作 · 精选结果` : "选择会话或新建创作"}
-                  </p>
-                </div>
-                <div className="hidden items-center gap-2 text-xs font-medium text-stone-400 sm:flex">
-                  <span>{workspaceStats.queued} 排队</span>
-                  <span>{workspaceStats.running} 运行中</span>
-                </div>
-              </div>
-              <div className="px-3 py-4 sm:px-4">
-                <ImageResults
-                  selectedConversation={selectedConversation}
-                  onOpenLightbox={openLightbox}
-                  onContinueEdit={handleContinueEdit}
-                  formatConversationTime={formatConversationTime}
-                />
-              </div>
+          {/* Scrollable Gallery Canvas */}
+          <div
+            ref={resultsViewportRef}
+            className="min-h-0 flex-1 overflow-y-auto px-4 pt-6 pb-52 sm:px-6 lg:px-10"
+          >
+            <ImageResults
+              selectedConversation={selectedConversation}
+              onOpenLightbox={openLightbox}
+              onContinueEdit={handleContinueEdit}
+              onApplyInspiration={handleApplyInspiration}
+              formatConversationTime={formatConversationTime}
+            />
+          </div>
+
+          {/* Floating Bottom-Docked Prompt Composer */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-background via-background/92 to-transparent px-4 pt-8 pb-4 sm:px-6">
+            <div className="pointer-events-auto">
+              <ImageComposer
+                mode={imageMode}
+                prompt={imagePrompt}
+                imageCount={imageCount}
+                imageSize={imageSize}
+                availableQuota={availableQuota}
+                activeTaskCount={activeTaskCount}
+                referenceImages={referenceImages}
+                textareaRef={textareaRef}
+                fileInputRef={fileInputRef}
+                onModeChange={setImageMode}
+                onPromptChange={setImagePrompt}
+                onImageCountChange={setImageCount}
+                onImageSizeChange={setImageSize}
+                onSubmit={handleSubmit}
+                onPickReferenceImage={() => fileInputRef.current?.click()}
+                onReferenceImageChange={handleReferenceImageChange}
+                onRemoveReferenceImage={handleRemoveReferenceImage}
+              />
             </div>
           </div>
         </div>
-
-        <aside
-          className={`yan-panel relative min-h-0 overflow-hidden rounded-lg lg:col-span-2 xl:col-span-1 ${
-            isComposerPanelResizing ? "ring-2 ring-rose-100" : ""
-          }`}
-        >
-          <button
-            type="button"
-            aria-label="调整 Prompt 面板宽度"
-            onPointerDown={handleComposerPanelResizeStart}
-            className="group absolute top-0 bottom-0 left-0 z-20 hidden w-3 cursor-col-resize items-center justify-center outline-none xl:flex"
-          >
-            <span className="h-14 w-1 rounded-full bg-rose-200/70 opacity-70 transition group-hover:bg-rose-300 group-hover:opacity-100 group-focus-visible:bg-rose-400 group-focus-visible:opacity-100" />
-          </button>
-          <ImageComposer
-            mode={imageMode}
-            prompt={imagePrompt}
-            imageCount={imageCount}
-            imageSize={imageSize}
-            availableQuota={availableQuota}
-            activeTaskCount={activeTaskCount}
-            referenceImages={referenceImages}
-            textareaRef={textareaRef}
-            fileInputRef={fileInputRef}
-            onModeChange={setImageMode}
-            onPromptChange={setImagePrompt}
-            onImageCountChange={setImageCount}
-            onImageSizeChange={setImageSize}
-            onSubmit={handleSubmit}
-            onPickReferenceImage={() => fileInputRef.current?.click()}
-            onReferenceImageChange={handleReferenceImageChange}
-            onRemoveReferenceImage={handleRemoveReferenceImage}
-          />
-        </aside>
       </section>
 
       <ImageLightbox
@@ -1295,18 +1179,16 @@ function ImagePageContent({ session }: { session: StoredAuthSession }) {
 
       {deleteConfirm ? (
         <Dialog open onOpenChange={(open) => (!open ? setDeleteConfirm(null) : null)}>
-          <DialogContent showCloseButton={false} className="rounded-lg p-6">
+          <DialogContent showCloseButton={false}>
             <DialogHeader className="gap-2">
               <DialogTitle>{deleteConfirmTitle}</DialogTitle>
-              <DialogDescription className="text-sm leading-6">
-                {deleteConfirmDescription}
-              </DialogDescription>
+              <DialogDescription className="text-sm leading-6">{deleteConfirmDescription}</DialogDescription>
             </DialogHeader>
             <DialogFooter>
               <Button variant="outline" onClick={() => setDeleteConfirm(null)}>
                 取消
               </Button>
-              <Button className="bg-rose-600 text-white hover:bg-rose-700" onClick={() => void handleConfirmDelete()}>
+              <Button variant="destructive" onClick={() => void handleConfirmDelete()}>
                 确认删除
               </Button>
             </DialogFooter>
@@ -1322,6 +1204,8 @@ function ImageStudioSidebar({
   isLoadingHistory,
   selectedConversationId,
   availableQuota,
+  searchQuery,
+  onSearchChange,
   onCreateDraft,
   onClearHistory,
   onSelectConversation,
@@ -1332,6 +1216,8 @@ function ImageStudioSidebar({
   isLoadingHistory: boolean;
   selectedConversationId: string | null;
   availableQuota: string;
+  searchQuery: string;
+  onSearchChange: (value: string) => void;
   onCreateDraft: () => void;
   onClearHistory: () => void | Promise<void>;
   onSelectConversation: (id: string) => void;
@@ -1339,44 +1225,46 @@ function ImageStudioSidebar({
   formatConversationTime: (value: string) => string;
 }) {
   return (
-    <aside className="flex h-full min-h-0 w-full flex-col bg-white/32">
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 [scrollbar-color:rgba(244,114,182,.45)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-rose-300/55 [&::-webkit-scrollbar-track]:bg-transparent">
-        <div className="min-h-[320px]">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <div>
-              <div className="text-xs font-bold text-stone-500">最近会话</div>
-              <div className="mt-1 text-[11px] text-stone-400">{conversations.length} 条记录</div>
-            </div>
-          </div>
-          <ImageSidebar
-            conversations={conversations}
-            isLoadingHistory={isLoadingHistory}
-            selectedConversationId={selectedConversationId}
-            onCreateDraft={onCreateDraft}
-            onClearHistory={onClearHistory}
-            onSelectConversation={onSelectConversation}
-            onDeleteConversation={onDeleteConversation}
-            formatConversationTime={formatConversationTime}
-          />
+    <aside className="flex h-full min-h-0 w-full flex-col bg-card">
+      <div className="space-y-2.5 border-b border-border p-3.5">
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-semibold text-foreground">最近会话</span>
+          <span className="font-mono text-xs tabular-nums text-muted-foreground">{conversations.length} 条</span>
         </div>
+        <label className="relative block">
+          <span className="sr-only">搜索历史会话与提示词</span>
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <input
+            value={searchQuery}
+            onChange={(event) => onSearchChange(event.target.value)}
+            placeholder="搜索会话或提示词"
+            className="h-8 w-full rounded-lg border border-input bg-background pr-2.5 pl-8 text-xs text-foreground outline-none transition-[border-color,background-color] placeholder:text-muted-foreground focus:border-primary focus:bg-card"
+          />
+        </label>
       </div>
 
-      <div className="border-t border-rose-100/70 p-3">
-        <div className="rounded-lg bg-gradient-to-br from-white/80 to-rose-50/80 p-3">
-          <div className="text-sm text-stone-500">本地额度</div>
-          <div className="mt-1 text-3xl font-bold tracking-tight text-stone-950">{availableQuota}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+        <ImageSidebar
+          conversations={conversations}
+          isLoadingHistory={isLoadingHistory}
+          selectedConversationId={selectedConversationId}
+          onCreateDraft={onCreateDraft}
+          onClearHistory={onClearHistory}
+          onSelectConversation={onSelectConversation}
+          onDeleteConversation={onDeleteConversation}
+          formatConversationTime={formatConversationTime}
+        />
+      </div>
+
+      <div className="border-t border-border p-3">
+        <div className="flex items-baseline justify-between rounded-xl border border-border/75 bg-background px-3.5 py-2.5">
+          <span className="text-xs font-medium text-muted-foreground">可用额度</span>
+          <span className="font-mono text-lg font-semibold tracking-tight tabular-nums text-foreground">
+            {availableQuota}
+          </span>
         </div>
       </div>
     </aside>
-  );
-}
-
-function WorkspaceMetric({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="yan-panel-strong rounded-lg px-4 py-3">
-      <div className="text-xs font-medium text-stone-500">{label}</div>
-      <div className="mt-2 text-2xl font-bold tracking-tight text-stone-950">{value}</div>
-    </div>
   );
 }
 
@@ -1386,7 +1274,7 @@ export default function ImagePage() {
   if (isCheckingAuth || !session) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center">
-        <LoaderCircle className="size-5 animate-spin text-stone-400" />
+        <LoaderCircle className="size-5 animate-spin text-foreground" />
       </div>
     );
   }

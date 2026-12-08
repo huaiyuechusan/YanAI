@@ -88,18 +88,16 @@ function RegisterDataController() {
 
 function RegisterPageContent() {
   return (
-    <>
+    <div className="space-y-4 pb-4">
       <RegisterDataController />
-      <section className="mb-2 flex flex-col gap-1 lg:flex-row lg:items-start lg:justify-between">
-        <div className="space-y-1">
-          <div className="text-xs font-semibold tracking-[0.18em] text-stone-500 uppercase">Register</div>
-          <h1 className="text-2xl font-semibold tracking-tight">ChatGPT注册机</h1>
-        </div>
-      </section>
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">ChatGPT 注册机</h1>
+        <p className="mt-1 text-sm text-muted-foreground">配置注册策略与邮箱服务并实时监控执行状态与日志</p>
+      </div>
       <section>
         <RegisterCard />
       </section>
-    </>
+    </div>
   );
 }
 
@@ -109,7 +107,7 @@ export default function RegisterPage() {
   if (isCheckingAuth || !session || session.role !== "admin") {
     return (
       <div className="flex min-h-[40vh] items-center justify-center">
-        <LoaderCircle className="size-5 animate-spin text-stone-400" />
+        <LoaderCircle className="size-5 animate-spin text-primary" />
       </div>
     );
   }

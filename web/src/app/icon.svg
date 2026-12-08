@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
+  <style>
+    .bg { fill: #141413; }
+    @media (prefers-color-scheme: dark) {
+      .bg { stroke: rgba(255, 255, 255, 0.2); stroke-width: 1.5; }
+    }
+  </style>
+  <rect class="bg" x="1" y="1" width="38" height="38" rx="10.5"/>
+  <path d="M10.4 10.2H14.5C15.3 10.2 16 10.6 16.4 11.2L21.7 18.6C22 19.1 22.2 19.6 22.2 20.2V28.7C22.2 29.5 21.5 30.2 20.7 30.2H18.5C17.7 30.2 17 29.5 17 28.7V21.7C17 21.1 16.8 20.5 16.4 20L9.9 11.9C9.3 11.1 9.6 10.2 10.4 10.2Z" fill="#FFFFFF"/>
+  <circle cx="27.1" cy="13.8" r="3.75" fill="#D9462F"/>
+</svg>

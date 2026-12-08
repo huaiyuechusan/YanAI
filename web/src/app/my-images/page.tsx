@@ -272,13 +272,13 @@ function MyImagesContent() {
   }, []);
 
   return (
-    <section className="space-y-5">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="space-y-1">
-          <div className="text-xs font-semibold tracking-[0.18em] text-rose-400 uppercase">My Images</div>
-          <h1 className="text-2xl font-semibold tracking-tight">我的图片</h1>
+    <section className="space-y-5 pb-6">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">我的图片</h1>
+          <p className="mt-1 text-sm text-muted-foreground">按日期筛选、批量下载或同步至 WebDAV</p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <DateRangeFilter
             startDate={startDate}
             endDate={endDate}
@@ -288,36 +288,40 @@ function MyImagesContent() {
               setPage(1);
             }}
           />
-          <Button variant="outline" onClick={() => setWebdavOpen(true)} className="h-10 rounded-xl border-rose-100 bg-white px-4 text-stone-700">
+          <Button variant="outline" onClick={() => setWebdavOpen(true)} className="h-10">
             <Settings className="size-4" />
             WebDAV
           </Button>
-          <Button variant="outline" onClick={() => void syncToWebDAV()} disabled={isSyncingWebDAV} className="h-10 rounded-xl border-rose-100 bg-white px-4 text-stone-700">
+          <Button variant="outline" onClick={() => void syncToWebDAV()} disabled={isSyncingWebDAV} className="h-10">
             {isSyncingWebDAV ? <LoaderCircle className="size-4 animate-spin" /> : <CloudUpload className="size-4" />}
             同步
           </Button>
-          <Button variant="outline" onClick={() => { setStartDate(""); setEndDate(""); setPage(1); }} className="h-10 rounded-xl border-rose-100 bg-white px-4 text-stone-700">
+          <Button variant="outline" onClick={() => { setStartDate(""); setEndDate(""); setPage(1); }} className="h-10">
             清除筛选
           </Button>
-          <Button onClick={() => void loadImages()} disabled={isLoading} className="h-10 rounded-xl bg-rose-500 px-4 text-white hover:bg-rose-600">
+          <Button onClick={() => void loadImages()} disabled={isLoading} className="h-10">
             <RefreshCw className={`size-4 ${isLoading ? "animate-spin" : ""}`} />
             刷新
           </Button>
         </div>
       </div>
 
-      <Card className="rounded-lg border-white/80 bg-white/80 shadow-sm">
-        <CardContent className="p-0">
-          <div className="flex flex-col gap-3 border-b border-rose-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-3 text-sm text-stone-600">
-              <span className="flex items-center gap-2">
-                <ImageIcon className="size-4 text-rose-500" />
+      <Card className="overflow-hidden">
+        <CardContent className="p-0 sm:p-0">
+          <div className="flex flex-col gap-3 border-b border-border px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground tabular-nums">
+              <span className="flex items-center gap-2 font-medium text-foreground">
+                <ImageIcon className="size-4 text-primary" />
                 共 {total} 张
               </span>
-              {selectedCount > 0 ? <span className="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700">已选 {selectedCount} 张</span> : null}
+              {selectedCount > 0 ? (
+                <span className="rounded-md bg-accent px-2.5 py-0.5 text-xs font-medium text-accent-foreground">
+                  已选 {selectedCount} 张
+                </span>
+              ) : null}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex h-8 items-center gap-2 rounded-lg border border-rose-100 bg-white px-3 text-sm text-stone-600">
+              <label className="flex h-8 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground">
                 <Checkbox
                   checked={allCurrentSelected ? true : someCurrentSelected ? "indeterminate" : false}
                   onCheckedChange={(checked) => toggleRows(checked === true)}
@@ -325,78 +329,82 @@ function MyImagesContent() {
                   disabled={items.length === 0 || isLoading}
                 />
                 本页全选
-              </div>
+              </label>
               {selectedCount > 0 ? (
-                <Button variant="ghost" className="h-8 rounded-lg px-3 text-stone-500" onClick={() => setSelectedItems({})}>
-                  <X className="size-4" />
+                <Button variant="ghost" size="sm" onClick={() => setSelectedItems({})}>
+                  <X className="size-3.5" />
                   清空选择
                 </Button>
               ) : null}
               <Button
                 variant="outline"
-                className="h-8 rounded-lg border-rose-100 bg-white px-3 text-stone-600"
+                size="sm"
                 onClick={() => void downloadSelectedImages()}
                 disabled={selectedCount === 0 || isLoading || isDownloading}
               >
-                {isDownloading ? <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />}
+                {isDownloading ? <LoaderCircle className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
                 下载所选
               </Button>
               <Button
                 variant="destructive"
-                className="h-8 rounded-lg px-3"
+                size="sm"
                 onClick={openDeleteSelected}
                 disabled={selectedCount === 0 || isLoading || isDeleting}
               >
-                {isDeleting ? <LoaderCircle className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+                {isDeleting ? <LoaderCircle className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
                 删除所选
               </Button>
             </div>
           </div>
           {isLoading ? (
             <div className="flex h-56 items-center justify-center">
-              <LoaderCircle className="size-5 animate-spin text-rose-400" />
+              <LoaderCircle className="size-5 animate-spin text-primary" />
             </div>
           ) : items.length === 0 ? (
-            <div className="px-6 py-14 text-center text-sm text-stone-500">还没有生成过图片</div>
+            <div className="px-6 py-16 text-center text-sm text-muted-foreground">还没有生成过图片</div>
           ) : (
             <div className="grid gap-0 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {items.map((item, index) => {
                 const key = imageKey(item);
                 const selected = Boolean(selectedItems[key]);
                 return (
-                  <div key={`${item.url}-${index}`} className={`group relative border-r border-b border-rose-50 p-4 transition hover:bg-rose-50/40 ${selected ? "bg-rose-50/60 ring-1 ring-inset ring-rose-200" : ""}`}>
-                    <div className="absolute top-6 left-6 z-10 rounded-md bg-white/90 p-1 shadow-sm">
+                  <div
+                    key={`${item.url}-${index}`}
+                    className={`group relative border-r border-b border-border/70 p-4 transition-colors hover:bg-secondary/40 ${selected ? "bg-accent/55 ring-1 ring-inset ring-primary/30" : ""}`}
+                  >
+                    <div className="absolute top-6 left-6 z-10 rounded-md border border-border/70 bg-card/95 p-1 shadow-xs">
                       <Checkbox
                         checked={selected}
                         onCheckedChange={(checked) => toggleImage(item, checked === true)}
-                        aria-label="选择图片"
-                        className="size-5 border-rose-200 bg-white"
+                        aria-label={`选择图片 ${item.name}`}
+                        className="size-4"
                       />
                     </div>
                     <button
                       type="button"
-                      className="relative block aspect-square w-full cursor-zoom-in overflow-hidden rounded-xl bg-rose-50 text-left"
+                      className="relative block aspect-square w-full cursor-zoom-in overflow-hidden rounded-lg bg-secondary text-left"
+                      aria-label={`预览图片 ${item.name}`}
                       onClick={() => {
                         setLightboxIndex(index);
                         setLightboxOpen(true);
                       }}
                     >
-                      <img src={item.url} alt={item.name} className="h-full w-full object-cover transition group-hover:scale-[1.02]" />
-                      <span className="absolute right-2 bottom-2 rounded-full bg-black/50 p-2 text-white opacity-0 transition group-hover:opacity-100">
+                      <img src={item.url} alt={item.name} className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.02]" loading="lazy" />
+                      <span className="absolute right-2 bottom-2 rounded-md bg-black/55 p-1.5 text-white opacity-0 transition-opacity group-hover:opacity-100">
                         <Maximize2 className="size-4" />
                       </span>
                     </button>
-                    <div className="mt-3 space-y-1 text-xs text-stone-500">
+                    <div className="mt-3 space-y-1 text-xs text-muted-foreground">
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1 font-medium text-stone-700">
-                          <CalendarDays className="size-3.5" />
+                        <div className="flex items-center gap-1 font-medium tabular-nums text-foreground">
+                          <CalendarDays className="size-3.5 text-muted-foreground" />
                           {item.created_at}
                         </div>
-                        <div className="flex shrink-0 items-center gap-1">
+                        <div className="flex shrink-0 items-center gap-0.5">
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="size-8 rounded-lg text-stone-400 hover:bg-rose-50 hover:text-rose-600"
+                            className="size-8 text-muted-foreground hover:text-foreground"
                             onClick={() => {
                               downloadUrl(item);
                               toast.success("已开始下载图片");
@@ -404,12 +412,12 @@ function MyImagesContent() {
                             aria-label="下载图片"
                             title="下载图片"
                           >
-                            <Download className="size-4" />
+                            <Download className="size-3.5" />
                           </Button>
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="size-8 rounded-lg text-stone-400 hover:bg-rose-50 hover:text-rose-600"
+                            className="size-8 text-muted-foreground hover:text-foreground"
                             onClick={() => {
                               void navigator.clipboard.writeText(item.url);
                               toast.success("图片地址已复制");
@@ -417,11 +425,11 @@ function MyImagesContent() {
                             aria-label="复制图片地址"
                             title="复制图片地址"
                           >
-                            <Copy className="size-4" />
+                            <Copy className="size-3.5" />
                           </Button>
                         </div>
                       </div>
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center justify-between gap-2 tabular-nums">
                         <span>{formatSize(item.size)}</span>
                         <span>{item.webdav_status === "synced" ? "WebDAV 已同步" : ""}</span>
                       </div>
@@ -432,12 +440,12 @@ function MyImagesContent() {
             </div>
           )}
           {!isLoading && total > 0 ? (
-            <div className="flex items-center justify-end gap-2 border-t border-rose-50 px-4 py-3 text-sm text-stone-500">
+            <div className="flex items-center justify-end gap-2 border-t border-border px-4 py-3 text-sm tabular-nums text-muted-foreground">
               <span>第 {safePage} / {pageCount} 页，共 {total} 张</span>
-              <Button variant="outline" size="icon" className="size-9 rounded-lg border-rose-100 bg-white" disabled={safePage <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>
+              <Button variant="outline" size="icon" disabled={safePage <= 1} aria-label="上一页" onClick={() => setPage((value) => Math.max(1, value - 1))}>
                 <ChevronLeft className="size-4" />
               </Button>
-              <Button variant="outline" size="icon" className="size-9 rounded-lg border-rose-100 bg-white" disabled={safePage >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))}>
+              <Button variant="outline" size="icon" disabled={safePage >= pageCount} aria-label="下一页" onClick={() => setPage((value) => Math.min(pageCount, value + 1))}>
                 <ChevronRight className="size-4" />
               </Button>
             </div>
@@ -486,7 +494,7 @@ export default function MyImagesPage() {
   if (isCheckingAuth || !session) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center">
-        <LoaderCircle className="size-5 animate-spin text-rose-400" />
+        <LoaderCircle className="size-5 animate-spin text-primary" />
       </div>
     );
   }

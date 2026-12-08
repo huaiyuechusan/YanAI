@@ -49,10 +49,10 @@ function SettingsDataController() {
 
 function SettingsPageContent() {
   return (
-    <>
+    <div className="pb-6">
       <SettingsDataController />
       <SettingsHeader />
-      <section className="space-y-6">
+      <section className="space-y-5">
         <ConfigCard />
         <ImageWebDAVCard />
         <UserKeysCard />
@@ -61,7 +61,7 @@ function SettingsPageContent() {
       </section>
       <CPAPoolDialog />
       <ImportBrowserDialog />
-    </>
+    </div>
   );
 }
 
@@ -71,7 +71,7 @@ export default function SettingsPage() {
   if (isCheckingAuth || !session || session.role !== "admin") {
     return (
       <div className="flex min-h-[40vh] items-center justify-center">
-        <LoaderCircle className="size-5 animate-spin text-stone-400" />
+        <LoaderCircle className="size-5 animate-spin text-primary" />
       </div>
     );
   }

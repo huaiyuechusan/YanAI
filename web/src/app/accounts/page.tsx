@@ -87,12 +87,12 @@ const statusMeta: Record<
 };
 
 const metricCards = [
-  { key: "total", label: "账户总数", color: "text-stone-900", icon: UserRound },
-  { key: "active", label: "正常账户", color: "text-emerald-600", icon: CheckCircle2 },
-  { key: "limited", label: "限流账户", color: "text-orange-500", icon: CircleAlert },
-  { key: "abnormal", label: "异常账户", color: "text-rose-500", icon: CircleOff },
-  { key: "disabled", label: "禁用账户", color: "text-stone-500", icon: Ban },
-  { key: "quota", label: "剩余额度", color: "text-fuchsia-500", icon: RefreshCw },
+  { key: "total", label: "账户总数", color: "text-foreground", icon: UserRound },
+  { key: "active", label: "正常账户", color: "text-[#0f6b43]", icon: CheckCircle2 },
+  { key: "limited", label: "限流账户", color: "text-[#9a5a08]", icon: CircleAlert },
+  { key: "abnormal", label: "异常账户", color: "text-[#b42d19]", icon: CircleOff },
+  { key: "disabled", label: "禁用账户", color: "text-muted-foreground", icon: Ban },
+  { key: "quota", label: "剩余额度", color: "text-foreground", icon: RefreshCw },
 ] as const;
 
 function isUnlimitedImageQuotaAccount(account: Account) {
@@ -478,7 +478,7 @@ function AccountsPageContent() {
   const renderVisibleCopyButton = (label: string, value?: string | null) => (
     <button
       type="button"
-      className="rounded-md p-1 text-stone-400 transition hover:bg-stone-100 hover:text-stone-700"
+      className="cursor-pointer rounded-md p-1 text-muted-foreground transition hover:bg-secondary hover:text-foreground"
       title={`复制 ${label}`}
       aria-label={`复制 ${label}`}
       onClick={() => void handleCopyVisibleValue(label, value)}
@@ -490,7 +490,7 @@ function AccountsPageContent() {
   const renderExportCopyButton = (label: string, field: string, present?: boolean) => (
     <button
       type="button"
-      className="rounded-md p-1 text-stone-400 transition hover:bg-stone-100 hover:text-stone-700 disabled:cursor-not-allowed disabled:opacity-40"
+      className="cursor-pointer rounded-md p-1 text-muted-foreground transition hover:bg-secondary hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
       title={`复制完整 ${label}`}
       aria-label={`复制完整 ${label}`}
       disabled={!present || copyingExportField !== null || isCopyingAccountJson}
@@ -501,19 +501,17 @@ function AccountsPageContent() {
   );
 
   return (
-    <section className="h-full min-h-0 space-y-5 overflow-y-auto pr-1 pb-8 [scrollbar-color:rgba(244,114,182,.45)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-rose-300/55 [&::-webkit-scrollbar-track]:bg-transparent">
-      <section className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div className="space-y-1">
-          <div className="text-xs font-semibold tracking-[0.18em] text-stone-500 uppercase">
-            Account Pool
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight">号池管理</h1>
+    <section className="space-y-5 pb-6">
+      <section className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">号池管理</h1>
+          <p className="mt-1 text-sm text-muted-foreground">集中查看 ChatGPT 账号状态、可用额度、自动恢复时间与导入导出</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
-            className="h-10 rounded-xl border-stone-200 bg-white/80 px-4 text-stone-700 hover:bg-white"
+            className="h-10"
             onClick={() => void loadAccounts()}
             disabled={isLoading || isRefreshing || isDeleting}
           >
@@ -522,7 +520,7 @@ function AccountsPageContent() {
           </Button>
           <Button
             variant="outline"
-            className="h-10 rounded-xl border-stone-200 bg-white/80 px-4 text-stone-700 hover:bg-white"
+            className="h-10"
             onClick={() => void handleRefreshAccounts(accounts.map((item) => item.access_token))}
             disabled={isLoading || isRefreshing || isDeleting || accounts.length === 0}
           >
@@ -539,7 +537,7 @@ function AccountsPageContent() {
           />
           <Button
             variant="outline"
-            className="h-10 rounded-xl border-stone-200 bg-white/80 px-4 text-stone-700 hover:bg-white"
+            className="h-10"
             onClick={() => downloadTokens(accounts)}
             disabled={accounts.length === 0}
           >
@@ -550,7 +548,7 @@ function AccountsPageContent() {
       </section>
 
       <Dialog open={Boolean(editingAccount)} onOpenChange={(open) => (!open ? setEditingAccount(null) : null)}>
-        <DialogContent showCloseButton={false} className="max-h-[90vh] overflow-y-auto rounded-2xl p-6">
+        <DialogContent showCloseButton={false} className="max-h-[90vh] overflow-y-auto p-6">
           <DialogHeader className="gap-2">
             <DialogTitle>编辑账户</DialogTitle>
             <DialogDescription className="text-sm leading-6">
@@ -558,19 +556,19 @@ function AccountsPageContent() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="rounded-xl border border-stone-200 bg-stone-50/80 p-4">
+            <div className="rounded-xl border border-border bg-secondary/50 p-4">
               <div className="mb-3 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                 <div>
-                  <div className="text-sm font-medium text-stone-700">OAuth 凭据</div>
-                  <div className="mt-1 text-xs text-stone-500">显示保存状态和脱敏摘要，完整值仍只保存在后端。</div>
+                  <div className="text-sm font-medium text-foreground">OAuth 凭据</div>
+                  <div className="mt-1 text-xs text-muted-foreground">显示保存状态和脱敏摘要，完整值仍只保存在后端。</div>
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  <Badge variant="outline" className="rounded-md bg-white text-stone-600">
+                  <Badge variant="outline">
                     {editingAccount?.oauthCredentials?.expiresAt ? "有过期时间" : "无过期时间"}
                   </Badge>
                   <Button
                     variant="outline"
-                    className="h-8 rounded-lg border-stone-200 bg-white px-3 text-xs text-stone-700 hover:bg-stone-50"
+                    size="sm"
                     onClick={() => void handleCopyEditingAccountJson()}
                     disabled={isCopyingAccountJson || copyingExportField !== null}
                   >
@@ -587,9 +585,9 @@ function AccountsPageContent() {
                 ].map(([label, field, value]) => {
                   const credential = value as CredentialPreview | undefined;
                   return (
-                    <div key={label as string} className="rounded-lg border border-stone-200 bg-white px-3 py-2">
+                    <div key={label as string} className="rounded-lg border border-border bg-card px-3 py-2">
                       <div className="mb-1 flex items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-stone-500">{label as string}</span>
+                        <span className="text-xs font-medium text-muted-foreground">{label as string}</span>
                         <div className="flex items-center gap-1">
                           <Badge variant={credentialStateVariant(credential?.present)} className="rounded-md px-1.5 py-0">
                             {credentialStateLabel(credential?.present)}
@@ -597,10 +595,10 @@ function AccountsPageContent() {
                           {renderExportCopyButton(label as string, field as string, credential?.present)}
                         </div>
                       </div>
-                      <div className="truncate font-mono text-xs text-stone-700">
+                      <div className="truncate font-mono text-xs text-foreground">
                         {credential?.present ? credential.preview : "—"}
                       </div>
-                      <div className="mt-1 text-xs text-stone-400">
+                      <div className="mt-1 text-xs text-muted-foreground">
                         {credential?.present ? `${credential.length} 字符` : "无"}
                       </div>
                     </div>
@@ -608,69 +606,69 @@ function AccountsPageContent() {
                 })}
               </div>
               <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
-                <div className="rounded-lg bg-white px-3 py-2">
-                  <div className="flex items-center justify-between gap-2 text-stone-400">
+                <div className="rounded-lg border border-border/70 bg-card px-3 py-2">
+                  <div className="flex items-center justify-between gap-2 text-muted-foreground">
                     <span>access_token</span>
                     {renderVisibleCopyButton("access_token", editingAccount?.access_token)}
                   </div>
-                  <div className="mt-1 truncate font-mono text-stone-700">
+                  <div className="mt-1 truncate font-mono text-foreground">
                     {maskToken(editingAccount?.access_token)}
                   </div>
                 </div>
-                <div className="rounded-lg bg-white px-3 py-2">
-                  <div className="flex items-center justify-between gap-2 text-stone-400">
+                <div className="rounded-lg border border-border/70 bg-card px-3 py-2">
+                  <div className="flex items-center justify-between gap-2 text-muted-foreground">
                     <span>email</span>
                     {renderVisibleCopyButton("email", editingAccount?.email)}
                   </div>
-                  <div className="mt-1 truncate font-mono text-stone-700">
+                  <div className="mt-1 truncate font-mono text-foreground">
                     {editingAccount?.email || "—"}
                   </div>
                 </div>
-                <div className="rounded-lg bg-white px-3 py-2">
-                  <div className="flex items-center justify-between gap-2 text-stone-400">
+                <div className="rounded-lg border border-border/70 bg-card px-3 py-2">
+                  <div className="flex items-center justify-between gap-2 text-muted-foreground">
                     <span>created_at</span>
                     {renderVisibleCopyButton("created_at", editingAccount?.oauthCredentials?.createdAt)}
                   </div>
-                  <div className="mt-1 font-mono text-stone-700">
+                  <div className="mt-1 font-mono text-foreground">
                     {formatCredentialDate(editingAccount?.oauthCredentials?.createdAt)}
                   </div>
                 </div>
-                <div className="rounded-lg bg-white px-3 py-2">
-                  <div className="flex items-center justify-between gap-2 text-stone-400">
+                <div className="rounded-lg border border-border/70 bg-card px-3 py-2">
+                  <div className="flex items-center justify-between gap-2 text-muted-foreground">
                     <span>expires_at</span>
                     {renderVisibleCopyButton("expires_at", editingAccount?.oauthCredentials?.expiresAt)}
                   </div>
-                  <div className="mt-1 font-mono text-stone-700">
+                  <div className="mt-1 font-mono text-foreground">
                     {formatCredentialDate(editingAccount?.oauthCredentials?.expiresAt)}
                   </div>
                 </div>
-                <div className="rounded-lg bg-white px-3 py-2">
-                  <div className="flex items-center justify-between gap-2 text-stone-400">
+                <div className="rounded-lg border border-border/70 bg-card px-3 py-2">
+                  <div className="flex items-center justify-between gap-2 text-muted-foreground">
                     <span>chatgpt_account_id</span>
                     {renderVisibleCopyButton("chatgpt_account_id", editingAccount?.oauthCredentials?.chatgptAccountId)}
                   </div>
-                  <div className="mt-1 truncate font-mono text-stone-700">
+                  <div className="mt-1 truncate font-mono text-foreground">
                     {editingAccount?.oauthCredentials?.chatgptAccountId || "—"}
                   </div>
                 </div>
-                <div className="rounded-lg bg-white px-3 py-2">
-                  <div className="flex items-center justify-between gap-2 text-stone-400">
+                <div className="rounded-lg border border-border/70 bg-card px-3 py-2">
+                  <div className="flex items-center justify-between gap-2 text-muted-foreground">
                     <span>chatgpt_user_id</span>
                     {renderVisibleCopyButton(
                       "chatgpt_user_id",
                       editingAccount?.oauthCredentials?.chatgptUserId || editingAccount?.user_id,
                     )}
                   </div>
-                  <div className="mt-1 truncate font-mono text-stone-700">
+                  <div className="mt-1 truncate font-mono text-foreground">
                     {editingAccount?.oauthCredentials?.chatgptUserId || editingAccount?.user_id || "—"}
                   </div>
                 </div>
               </div>
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium text-stone-700">状态</label>
+              <label className="text-sm font-medium text-foreground">状态</label>
               <Select value={editStatus} onValueChange={(value) => setEditStatus(value as AccountStatus)}>
-                <SelectTrigger className="h-11 rounded-xl border-stone-200 bg-white">
+                <SelectTrigger className="h-11">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -685,9 +683,9 @@ function AccountsPageContent() {
               </Select>
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium text-stone-700">类型</label>
+              <label className="text-sm font-medium text-foreground">类型</label>
               <Select value={editType} onValueChange={(value) => setEditType(value as AccountType)}>
-                <SelectTrigger className="h-11 rounded-xl border-stone-200 bg-white">
+                <SelectTrigger className="h-11">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -702,25 +700,25 @@ function AccountsPageContent() {
               </Select>
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium text-stone-700">额度</label>
+              <label className="text-sm font-medium text-foreground">额度</label>
               <Input
                 value={editQuota}
                 onChange={(event) => setEditQuota(event.target.value)}
-                className="h-11 rounded-xl border-stone-200 bg-white"
+                className="h-11"
               />
             </div>
           </div>
           <DialogFooter className="pt-2">
             <Button
-              variant="secondary"
-              className="h-10 rounded-xl bg-stone-100 px-5 text-stone-700 hover:bg-stone-200"
+              variant="outline"
+              className="h-10"
               onClick={() => setEditingAccount(null)}
               disabled={isUpdating}
             >
               取消
             </Button>
             <Button
-              className="h-10 rounded-xl bg-stone-950 px-5 text-white hover:bg-stone-800"
+              className="h-10"
               onClick={() => void handleUpdateAccount()}
               disabled={isUpdating}
             >
@@ -737,14 +735,14 @@ function AccountsPageContent() {
             const Icon = item.icon;
             const value = summary[item.key];
             return (
-              <Card key={item.key} className="rounded-lg border-white/80 bg-white/80 shadow-sm">
+              <Card key={item.key} className="min-w-0">
                 <CardContent className="p-4">
-                  <div className="mb-4 flex items-start justify-between">
-                    <span className="text-xs font-medium text-stone-400">{item.label}</span>
-                    <Icon className="size-4 text-stone-400" />
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <span className="truncate text-xs font-medium text-muted-foreground">{item.label}</span>
+                    <Icon className="size-4 shrink-0 text-muted-foreground" />
                   </div>
-                  <div className={cn("text-[1.75rem] font-semibold tracking-tight", item.color)}>
-                    <span className={typeof value === "number" ? "" : "text-[1.1rem]"}>
+                  <div className={cn("text-2xl font-semibold tracking-tight tabular-nums", item.color)}>
+                    <span className={value === "未知" ? "text-lg" : ""}>
                       {typeof value === "number" ? formatCompact(value) : value}
                     </span>
                   </div>
@@ -757,16 +755,16 @@ function AccountsPageContent() {
 
       <section className="space-y-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-3">
-            <h2 className="text-lg font-semibold tracking-tight">账户列表</h2>
-            <Badge variant="secondary" className="rounded-lg bg-stone-200 px-2 py-0.5 text-stone-700">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-base font-semibold tracking-tight text-foreground">账户列表</h2>
+            <Badge variant="secondary" className="tabular-nums">
               {filteredAccounts.length}
             </Badge>
           </div>
 
           <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-            <div className="relative min-w-[260px]">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-stone-400" />
+            <div className="relative min-w-[240px]">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={query}
                 onChange={(event) => {
@@ -774,7 +772,7 @@ function AccountsPageContent() {
                   setPage(1);
                 }}
                 placeholder="搜索邮箱"
-                className="h-10 rounded-xl border-stone-200 bg-white/85 pl-10"
+                className="pl-9"
               />
             </div>
             <Select
@@ -784,7 +782,7 @@ function AccountsPageContent() {
                 setPage(1);
               }}
             >
-              <SelectTrigger className="h-10 w-full rounded-xl border-stone-200 bg-white/85 lg:w-[150px]">
+              <SelectTrigger className="w-full lg:w-[150px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -802,7 +800,7 @@ function AccountsPageContent() {
                 setPage(1);
               }}
             >
-              <SelectTrigger className="h-10 w-full rounded-xl border-stone-200 bg-white/85 lg:w-[150px]">
+              <SelectTrigger className="w-full lg:w-[150px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -817,14 +815,12 @@ function AccountsPageContent() {
         </div>
 
         {isLoading && accounts.length === 0 ? (
-          <Card className="rounded-lg border-white/80 bg-white/80 shadow-sm">
+          <Card>
             <CardContent className="flex flex-col items-center justify-center gap-3 px-6 py-14 text-center">
-              <div className="rounded-xl bg-stone-100 p-3 text-stone-500">
-                <LoaderCircle className="size-5 animate-spin" />
-              </div>
+              <LoaderCircle className="size-5 animate-spin text-primary" />
               <div className="space-y-1">
-                <p className="text-sm font-medium text-stone-700">正在加载账户</p>
-                <p className="text-sm text-stone-500">从后端同步账号列表和状态。</p>
+                <p className="text-sm font-medium text-foreground">正在加载账户</p>
+                <p className="text-sm text-muted-foreground">从后端同步账号列表和状态。</p>
               </div>
             </CardContent>
           </Card>
@@ -832,51 +828,53 @@ function AccountsPageContent() {
 
         <Card
           className={cn(
-            "overflow-hidden rounded-lg border-white/80 bg-white/80 shadow-sm",
+            "overflow-hidden",
             isLoading && accounts.length === 0 ? "hidden" : "",
           )}
         >
-          <CardContent className="space-y-0 p-0">
-            <div className="flex flex-col gap-3 border-b border-stone-100 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex flex-wrap items-center gap-2 text-sm text-stone-500">
+          <CardContent className="space-y-0 p-0 sm:p-0">
+            <div className="flex flex-col gap-3 border-b border-border px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
                 <Button
                   variant="ghost"
-                  className="h-8 rounded-lg px-3 text-stone-500 hover:bg-stone-100"
+                  size="sm"
                   onClick={() => void handleRefreshAccounts(selectedTokens)}
                   disabled={selectedTokens.length === 0 || isRefreshing}
                 >
-                  {isRefreshing ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+                  {isRefreshing ? <LoaderCircle className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
                   刷新选中账号信息和额度
                 </Button>
                 <Button
                   variant="ghost"
-                  className="h-8 rounded-lg px-3 text-stone-500 hover:bg-stone-100"
+                  size="sm"
                   onClick={() => void handleExportSelectedAccounts()}
                   disabled={selectedTokens.length === 0 || isExportingSelected}
                 >
-                  {isExportingSelected ? <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />}
+                  {isExportingSelected ? <LoaderCircle className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
                   导出所选信息
                 </Button>
                 <Button
                   variant="ghost"
-                  className="h-8 rounded-lg px-3 text-rose-500 hover:bg-rose-50 hover:text-rose-600"
+                  size="sm"
+                  className="text-[#b42d19] hover:bg-[#feece8] hover:text-[#962212]"
                   onClick={() => void handleDeleteTokens(abnormalTokens)}
                   disabled={abnormalTokens.length === 0 || isDeleting}
                 >
-                  {isDeleting ? <LoaderCircle className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+                  {isDeleting ? <LoaderCircle className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
                   移除异常账号
                 </Button>
                 <Button
                   variant="ghost"
-                  className="h-8 rounded-lg px-3 text-rose-500 hover:bg-rose-50 hover:text-rose-600"
+                  size="sm"
+                  className="text-[#b42d19] hover:bg-[#feece8] hover:text-[#962212]"
                   onClick={() => void handleDeleteTokens(selectedTokens)}
                   disabled={selectedTokens.length === 0 || isDeleting}
                 >
-                  {isDeleting ? <LoaderCircle className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+                  {isDeleting ? <LoaderCircle className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
                   删除所选
                 </Button>
                 {selectedIds.length > 0 ? (
-                  <span className="rounded-lg bg-stone-100 px-2.5 py-1 text-xs font-medium text-stone-600">
+                  <span className="rounded-md bg-accent px-2.5 py-0.5 text-xs font-medium tabular-nums text-accent-foreground">
                     已选择 {selectedIds.length} 项
                   </span>
                 ) : null}
@@ -884,24 +882,25 @@ function AccountsPageContent() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[920px] text-left">
-                <thead className="border-b border-stone-100 text-[11px] text-stone-400 uppercase tracking-[0.18em]">
+              <table className="w-full min-w-[940px] text-left">
+                <thead className="border-b border-border bg-secondary/55 text-xs font-medium text-muted-foreground">
                   <tr>
-                    <th className="w-12 px-4 py-3">
+                    <th className="w-12 px-4 py-2.5">
                       <Checkbox
+                        aria-label="全选当前页账号"
                         checked={allCurrentSelected}
                         onCheckedChange={(checked) => toggleSelectAll(Boolean(checked))}
                       />
                     </th>
-                    <th className="w-56 px-4 py-3">token</th>
-                    <th className="w-28 px-4 py-3">类型</th>
-                    <th className="w-24 px-4 py-3">状态</th>
-                    <th className="w-56 px-4 py-3">账号信息</th>
-                    <th className="w-24 px-4 py-3">额度</th>
-                    <th className="w-40 px-4 py-3">恢复时间</th>
-                    <th className="w-18 px-4 py-3">成功</th>
-                    <th className="w-18 px-4 py-3">失败</th>
-                    <th className="w-24 px-4 py-3">操作</th>
+                    <th className="w-56 px-4 py-2.5">Token</th>
+                    <th className="w-28 px-4 py-2.5">类型</th>
+                    <th className="w-24 px-4 py-2.5">状态</th>
+                    <th className="w-56 px-4 py-2.5">账号信息</th>
+                    <th className="w-24 px-4 py-2.5">额度</th>
+                    <th className="w-40 px-4 py-2.5">恢复时间</th>
+                    <th className="w-18 px-4 py-2.5">成功</th>
+                    <th className="w-18 px-4 py-2.5">失败</th>
+                    <th className="w-28 px-4 py-2.5">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -912,10 +911,11 @@ function AccountsPageContent() {
                     return (
                       <tr
                         key={account.id}
-                        className="border-b border-stone-100/80 text-sm text-stone-600 transition-colors hover:bg-stone-50/70"
+                        className="border-b border-border/70 text-sm transition-colors hover:bg-secondary/35"
                       >
                         <td className="px-4 py-3">
                           <Checkbox
+                            aria-label={`选择账号 ${account.email ?? maskToken(account.access_token)}`}
                             checked={selectedIds.includes(account.id)}
                             onCheckedChange={(checked) => {
                               setSelectedIds((prev) =>
@@ -927,82 +927,87 @@ function AccountsPageContent() {
                           />
                         </td>
                         <td className="px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            <span className="font-medium tracking-tight text-stone-700">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono text-xs font-medium text-foreground">
                               {maskToken(account.access_token)}
                             </span>
                             <button
                               type="button"
-                              className="rounded-lg p-1 text-stone-400 transition hover:bg-stone-100 hover:text-stone-700"
+                              aria-label="复制 Token"
+                              title="复制 Token"
+                              className="cursor-pointer rounded-md p-1 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                               onClick={() => {
                                 void navigator.clipboard.writeText(account.access_token);
                                 toast.success("token 已复制");
                               }}
                             >
-                              <Copy className="size-4" />
+                              <Copy className="size-3.5" />
                             </button>
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          <Badge variant="secondary" className="rounded-md bg-stone-100 text-stone-700">
+                          <Badge variant="secondary">
                             {account.type}
                           </Badge>
                         </td>
                         <td className="px-4 py-3">
-                          <Badge
-                            variant={status.badge}
-                            className="inline-flex items-center gap-1 rounded-md px-2 py-1"
-                          >
+                          <Badge variant={status.badge} className="inline-flex items-center gap-1">
                             <StatusIcon className="size-3.5" />
                             {account.status}
                           </Badge>
                         </td>
                         <td className="px-4 py-3">
-                          <div className="text-xs leading-5 text-stone-500">{account.email ?? "—"}</div>
+                          <div className="text-xs leading-5 text-muted-foreground">{account.email ?? "—"}</div>
                         </td>
                         <td className="px-4 py-3">
-                          <Badge variant="info" className="rounded-md">
+                          <Badge variant="info" className="tabular-nums">
                             {formatQuota(account)}
                           </Badge>
                         </td>
-                        <td className="px-4 py-3 text-xs leading-5 text-stone-500">
+                        <td className="px-4 py-3 text-xs leading-5 tabular-nums text-muted-foreground">
                           {(() => {
                             const restore = formatRestoreAt(account.restoreAt);
                             return (
                               <div className="space-y-0.5">
-                                {restore.relative ? <div className="font-medium text-stone-700">{restore.relative}</div> : null}
+                                {restore.relative ? <div className="font-medium text-foreground">{restore.relative}</div> : null}
                                 <div>{restore.absolute}</div>
                               </div>
                             );
                           })()}
                         </td>
-                        <td className="px-4 py-3 text-stone-500">{account.success}</td>
-                        <td className="px-4 py-3 text-stone-500">{account.fail}</td>
+                        <td className="px-4 py-3 tabular-nums text-muted-foreground">{account.success}</td>
+                        <td className="px-4 py-3 tabular-nums text-muted-foreground">{account.fail}</td>
                         <td className="px-4 py-3">
-                          <div className="flex items-center gap-1 text-stone-400">
+                          <div className="flex items-center gap-0.5 text-muted-foreground">
                             <button
                               type="button"
-                              className="rounded-lg p-2 transition hover:bg-stone-100 hover:text-stone-700"
+                              aria-label="编辑账号"
+                              title="编辑账号"
+                              className="cursor-pointer rounded-md p-1.5 transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-50"
                               onClick={() => openEditDialog(account)}
                               disabled={isUpdating}
                             >
-                              <Pencil className="size-4" />
+                              <Pencil className="size-3.5" />
                             </button>
                             <button
                               type="button"
-                              className="rounded-lg p-2 transition hover:bg-stone-100 hover:text-stone-700"
+                              aria-label="刷新账号额度"
+                              title="刷新账号额度"
+                              className="cursor-pointer rounded-md p-1.5 transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-50"
                               onClick={() => void handleRefreshAccounts([account.access_token])}
                               disabled={isRefreshing}
                             >
-                              <RefreshCw className={cn("size-4", isRefreshing ? "animate-spin" : "")} />
+                              <RefreshCw className={cn("size-3.5", isRefreshing ? "animate-spin" : "")} />
                             </button>
                             <button
                               type="button"
-                              className="rounded-lg p-2 transition hover:bg-rose-50 hover:text-rose-500"
+                              aria-label="删除账号"
+                              title="删除账号"
+                              className="cursor-pointer rounded-md p-1.5 text-[#b42d19] transition-colors hover:bg-[#feece8] hover:text-[#962212] disabled:opacity-50"
                               onClick={() => void handleDeleteTokens([account.access_token])}
                               disabled={isDeleting}
                             >
-                              <Trash2 className="size-4" />
+                              <Trash2 className="size-3.5" />
                             </button>
                           </div>
                         </td>
@@ -1013,27 +1018,23 @@ function AccountsPageContent() {
               </table>
 
               {!isLoading && currentRows.length === 0 ? (
-                <div className="flex flex-col items-center justify-center gap-3 px-6 py-14 text-center">
-                  <div className="rounded-xl bg-stone-100 p-3 text-stone-500">
-                    <Search className="size-5" />
-                  </div>
-                  <div className="space-y-1">
-                    <p className="text-sm font-medium text-stone-700">没有匹配的账户</p>
-                    <p className="text-sm text-stone-500">调整筛选条件或搜索关键字后重试。</p>
-                  </div>
+                <div className="flex flex-col items-center justify-center gap-2 px-6 py-14 text-center">
+                  <Search className="size-5 text-muted-foreground" />
+                  <p className="text-sm font-medium text-foreground">没有匹配的账户</p>
+                  <p className="text-sm text-muted-foreground">调整筛选条件或搜索关键字后重试。</p>
                 </div>
               ) : null}
             </div>
 
-            <div className="border-t border-stone-100 px-4 py-4">
-              <div className="flex items-center justify-center gap-3 overflow-x-auto whitespace-nowrap">
-                <div className="shrink-0 text-sm text-stone-500">
-                显示第 {filteredAccounts.length === 0 ? 0 : startIndex + 1} -{" "}
-                {Math.min(startIndex + Number(pageSize), filteredAccounts.length)} 条，共{" "}
-                {filteredAccounts.length} 条
+            <div className="border-t border-border px-4 py-3.5">
+              <div className="flex items-center justify-center gap-2.5 overflow-x-auto whitespace-nowrap tabular-nums">
+                <div className="shrink-0 text-sm text-muted-foreground">
+                  显示第 {filteredAccounts.length === 0 ? 0 : startIndex + 1} -{" "}
+                  {Math.min(startIndex + Number(pageSize), filteredAccounts.length)} 条，共{" "}
+                  {filteredAccounts.length} 条
                 </div>
 
-                <span className="shrink-0 text-sm leading-none text-stone-500">
+                <span className="shrink-0 text-sm leading-none text-muted-foreground">
                   {safePage} / {pageCount} 页
                 </span>
                 <Select
@@ -1043,7 +1044,7 @@ function AccountsPageContent() {
                     setPage(1);
                   }}
                 >
-                  <SelectTrigger className="h-10 w-[108px] shrink-0 rounded-lg border-stone-200 bg-white text-sm leading-none">
+                  <SelectTrigger className="h-9 w-[104px] shrink-0 text-sm leading-none">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -1056,7 +1057,8 @@ function AccountsPageContent() {
                 <Button
                   variant="outline"
                   size="icon"
-                  className="size-10 shrink-0 rounded-lg border-stone-200 bg-white"
+                  aria-label="上一页"
+                  className="shrink-0"
                   disabled={safePage <= 1}
                   onClick={() => setPage((prev) => Math.max(1, prev - 1))}
                 >
@@ -1064,19 +1066,14 @@ function AccountsPageContent() {
                 </Button>
                 {paginationItems.map((item, index) =>
                   item === "..." ? (
-                    <span key={`ellipsis-${index}`} className="px-1 text-sm text-stone-400">
+                    <span key={`ellipsis-${index}`} className="px-1 text-sm text-muted-foreground">
                       ...
                     </span>
                   ) : (
                     <Button
                       key={item}
                       variant={item === safePage ? "default" : "outline"}
-                      className={cn(
-                        "h-10 min-w-10 shrink-0 rounded-lg px-3",
-                        item === safePage
-                          ? "bg-stone-950 text-white hover:bg-stone-800"
-                          : "border-stone-200 bg-white text-stone-700",
-                      )}
+                      className="h-9 min-w-9 shrink-0 px-3"
                       onClick={() => setPage(item)}
                     >
                       {item}
@@ -1086,7 +1083,8 @@ function AccountsPageContent() {
                 <Button
                   variant="outline"
                   size="icon"
-                  className="size-10 shrink-0 rounded-lg border-stone-200 bg-white"
+                  aria-label="下一页"
+                  className="shrink-0"
                   disabled={safePage >= pageCount}
                   onClick={() => setPage((prev) => Math.min(pageCount, prev + 1))}
                 >
@@ -1107,7 +1105,7 @@ export default function AccountsPage() {
   if (isCheckingAuth || !session || session.role !== "admin") {
     return (
       <div className="flex min-h-[40vh] items-center justify-center">
-        <LoaderCircle className="size-5 animate-spin text-stone-400" />
+        <LoaderCircle className="size-5 animate-spin text-foreground" />
       </div>
     );
   }

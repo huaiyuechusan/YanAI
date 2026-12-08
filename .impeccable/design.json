@@ -1,0 +1,30 @@
+{
+  "name": "YanAI Gallery Alabaster & Sumi Black",
+  "scheme": "D",
+  "seed": "seed:fe28c73c3ef3a68e",
+  "tokens": {
+    "background": "#f6f6f4",
+    "surface": "#ffffff",
+    "surfaceSubtle": "#efefe9",
+    "border": "#e5e5df",
+    "borderStrong": "#d4d4cc",
+    "ink": "#141413",
+    "inkHover": "#2c2c29",
+    "mutedInk": "#5f5f59",
+    "cinnabarAccent": "#d9462f",
+    "cinnabarSoft": "#feece8",
+    "cinnabarInk": "#b42d19",
+    "success": "#0f6b43",
+    "successSoft": "#e8f6ee",
+    "warning": "#9a5a08",
+    "warningSoft": "#fef4e4",
+    "info": "#174e78",
+    "infoSoft": "#eef5fb"
+  },
+  "radius": {
+    "base": "0.625rem",
+    "card": "0.75rem",
+    "dock": "1rem",
+    "pill": "9999px"
+  }
+}

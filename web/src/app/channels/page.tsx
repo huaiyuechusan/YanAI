@@ -156,18 +156,18 @@ const uniqueModels = (models: string[] | undefined) => {
 function FieldCaption({ field }: { field: (typeof CHANNEL_FIELDS)[number] }) {
   return (
     <label className="block text-xs" title={field.description}>
-      <span className="block font-semibold text-stone-700">{field.label}</span>
+      <span className="block font-semibold text-foreground">{field.label}</span>
     </label>
   );
 }
 
 function FieldHelpStrip() {
   return (
-    <div className="grid gap-x-4 gap-y-2 rounded-lg bg-rose-50/55 px-4 py-3 text-xs leading-5 text-stone-500 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-x-4 gap-y-2 rounded-xl border border-border/70 bg-secondary/55 px-4 py-3 text-xs leading-5 text-muted-foreground sm:grid-cols-2 xl:grid-cols-4">
       {CHANNEL_FIELDS.map((field) => (
         <div key={field.key} className="min-w-0">
-          <span className="font-semibold text-stone-700">{field.label}</span>
-          <span className="mx-1 text-rose-300">/</span>
+          <span className="font-semibold text-foreground">{field.label}</span>
+          <span className="mx-1.5 text-border">/</span>
           <span>{field.description}</span>
         </div>
       ))}
@@ -380,26 +380,26 @@ function ChannelsContent() {
   const modelTestResult = modelTestChannel ? testResults[modelTestChannel.id] : undefined;
 
   return (
-    <section className="space-y-5">
-      <div className="flex items-end justify-between gap-4">
-        <div className="space-y-1">
-          <div className="text-xs font-semibold tracking-[0.18em] text-rose-400 uppercase">Channels</div>
-          <h1 className="text-2xl font-semibold tracking-tight">渠道管理</h1>
+    <section className="space-y-5 pb-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">渠道管理</h1>
+          <p className="mt-1 text-sm text-muted-foreground">配置 OpenAI 兼容图片上游渠道、权重优先级与连通性测试</p>
         </div>
-        <Button variant="outline" className="h-10 rounded-xl border-rose-100 bg-white" onClick={() => void load()}>
+        <Button variant="outline" className="h-10" onClick={() => void load()}>
           <RefreshCw className="size-4" />
           刷新
         </Button>
       </div>
 
-      <Card className="rounded-lg border-white/80 bg-white/80 shadow-sm">
+      <Card>
         <CardContent className="space-y-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-stone-800">
-              <Plus className="size-4 text-rose-500" />
+            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <Plus className="size-4 text-primary" />
               新增 OpenAI 图片兼容渠道
             </div>
-            <div className="text-xs text-stone-400">填写 OpenAI 兼容地址后，可获取模型列表或测试生图。</div>
+            <div className="text-xs text-muted-foreground">填写 OpenAI 兼容地址后，可获取模型列表或测试生图。</div>
           </div>
           <div className="grid gap-3 lg:grid-cols-[1fr_1.4fr_1.15fr]">
             {PRIMARY_FIELDS.map((field) => (
@@ -411,7 +411,6 @@ function ChannelsContent() {
                   onChange={(event) => updateCreateField(field.key, event.target.value)}
                   placeholder={field.placeholder}
                   autoComplete={field.key === "api_key" ? "new-password" : undefined}
-                  className="h-10 rounded-xl border-rose-100 bg-white"
                 />
               </div>
             ))}
@@ -423,7 +422,6 @@ function ChannelsContent() {
                 value={form.models}
                 onChange={(event) => updateCreateField("models", event.target.value)}
                 placeholder={MODEL_FIELD.placeholder}
-                className="h-10 rounded-xl border-rose-100 bg-white"
               />
             </div>
             {ROUTING_FIELDS.map((field) => (
@@ -434,12 +432,12 @@ function ChannelsContent() {
                   value={form[field.key]}
                   onChange={(event) => updateCreateField(field.key, event.target.value)}
                   placeholder={field.placeholder}
-                  className="h-10 rounded-xl border-rose-100 bg-white"
+                  className="tabular-nums"
                 />
               </div>
             ))}
             <Button
-              className="h-10 self-end rounded-xl bg-rose-500 text-white hover:bg-rose-600"
+              className="h-10 self-end"
               disabled={isCreating}
               onClick={() => void handleCreate()}
             >
@@ -451,140 +449,143 @@ function ChannelsContent() {
         </CardContent>
       </Card>
 
-      <Card className="overflow-hidden rounded-lg border-white/80 bg-white/80 shadow-sm">
-        <CardContent className="p-0">
-          <div className="hidden border-b border-rose-50 px-5 py-3 text-xs font-semibold text-stone-500 lg:grid lg:grid-cols-[1.05fr_1.3fr_1.5fr_1fr_90px_320px] lg:items-center">
-            <div>名称 / 类型</div>
-            <div>Base URL</div>
-            <div>模型</div>
-            <div>路由参数</div>
-            <div>状态</div>
-            <div>操作</div>
-          </div>
-          {isLoading ? (
-            <div className="flex h-40 items-center justify-center">
-              <LoaderCircle className="size-5 animate-spin text-rose-400" />
-            </div>
-          ) : (
-            items.map((channel) => {
-              const testResult = testResults[channel.id];
-              return (
-                <div
-                  key={channel.id}
-                  className="grid gap-3 border-b border-rose-50 px-5 py-4 text-sm last:border-0 lg:grid-cols-[1.05fr_1.3fr_1.5fr_1fr_90px_320px] lg:items-center"
-                >
-                  <div>
-                    <div className="font-medium text-stone-900">{channel.name}</div>
-                    <div className="text-xs text-stone-400">{channelTypeLabel(channel)}</div>
-                  </div>
-                  <div className="truncate text-stone-600" title={channel.base_url || "内置账号池"}>
-                    {channel.base_url || "内置账号池"}
-                  </div>
-                  <div className="truncate text-stone-500" title={channel.models?.join(", ")}>
-                    {channel.models?.join(", ")}
-                  </div>
-                  <div className="flex flex-wrap gap-1.5 text-xs text-stone-500">
-                    <Badge variant="outline">权重 {channel.weight}</Badge>
-                    <Badge variant="outline">优先级 {channel.priority}</Badge>
-                    <Badge variant="outline">生图超时 {channel.timeout ? `${channel.timeout}s` : "未设置"}</Badge>
-                  </div>
-                  <Badge variant={channel.enabled ? "success" : "secondary"} className="w-fit">
-                    {channel.enabled ? "启用" : "禁用"}
-                  </Badge>
-                  <div className="min-w-0 space-y-2">
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        className="size-8 rounded-lg border-rose-100 bg-white"
-                        title="编辑"
-                        aria-label="编辑渠道"
-                        onClick={() => openEditDialog(channel)}
-                      >
-                        <Pencil className="size-4" />
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-8 rounded-lg border-rose-100 bg-white"
-                        disabled={refreshingChannelId === channel.id}
-                        onClick={() => void handleRefreshModels(channel)}
-                      >
-                        {refreshingChannelId === channel.id ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
-                        获取
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-8 rounded-lg border-rose-100 bg-white"
-                        disabled={testingChannelId === channel.id}
-                        onClick={() => openModelTestDialog(channel)}
-                      >
-                        {testingChannelId === channel.id ? <LoaderCircle className="size-4 animate-spin" /> : <TestTube className="size-4" />}
-                        测试
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-8 rounded-lg border-rose-100 bg-white"
-                        disabled={savingChannelId === channel.id}
-                        onClick={() => void handleToggle(channel)}
-                      >
-                        {savingChannelId === channel.id ? <LoaderCircle className="size-4 animate-spin" /> : null}
-                        {channel.enabled ? "禁用" : "启用"}
-                      </Button>
-                      {channel.id !== "internal_pool" ? (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-8 text-rose-500"
-                          title="删除"
-                          aria-label="删除渠道"
-                          disabled={savingChannelId === channel.id}
-                          onClick={() => void handleDelete(channel)}
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
-                      ) : null}
-                    </div>
-                    {testResult ? (
-                      <div
-                        className={
-                          testResult.ok
-                            ? "flex min-w-0 items-center gap-1.5 text-xs text-emerald-700"
-                            : "flex min-w-0 items-center gap-1.5 text-xs text-rose-600"
-                        }
-                        title={
-                          testResult.ok
-                            ? (testResult.passed_models || testResult.tested_models).join(", ")
-                            : testResult.results?.map((item) => `${item.model}: ${item.error}`).join("; ") ||
-                              testResult.missing_models.join(", ") ||
-                              testResult.error
-                        }
-                      >
-                        {testResult.ok ? <CheckCircle2 className="size-3.5 shrink-0" /> : <XCircle className="size-3.5 shrink-0" />}
-                        <span className="truncate">
-                          {testResult.ok
-                            ? `${testResult.passed_models?.length ?? testResult.tested_models.length} 个模型生图通过 · ${testResult.latency_ms}ms`
-                            : (testResult.failed_models?.length || testResult.missing_models.length) > 0
-                              ? `失败 ${(testResult.failed_models || testResult.missing_models).join(", ")}`
-                              : testResult.error || "模型测试失败"}
-                        </span>
-                      </div>
-                    ) : null}
-                  </div>
+      <Card className="overflow-hidden">
+        <CardContent className="p-0 sm:p-0">
+          <div className="overflow-x-auto">
+            <div className="min-w-[980px]">
+              <div className="grid grid-cols-[1.05fr_1.3fr_1.5fr_1fr_84px_310px] items-center gap-3 border-b border-border bg-secondary/55 px-5 py-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground">
+                <div>名称 / 类型</div>
+                <div>Base URL</div>
+                <div>模型</div>
+                <div>路由参数</div>
+                <div>状态</div>
+                <div>操作</div>
+              </div>
+              {isLoading ? (
+                <div className="flex h-40 items-center justify-center">
+                  <LoaderCircle className="size-5 animate-spin text-primary" />
                 </div>
-              );
-            })
-          )}
+              ) : (
+                items.map((channel) => {
+                  const testResult = testResults[channel.id];
+                  return (
+                    <div
+                      key={channel.id}
+                      className="grid grid-cols-[1.05fr_1.3fr_1.5fr_1fr_84px_310px] items-center gap-3 border-b border-border/70 px-5 py-4 text-sm transition-colors last:border-0 hover:bg-secondary/35"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate font-medium text-foreground">{channel.name}</div>
+                        <div className="text-xs text-muted-foreground">{channelTypeLabel(channel)}</div>
+                      </div>
+                      <div className="truncate font-mono text-xs text-muted-foreground" title={channel.base_url || "内置账号池"}>
+                        {channel.base_url || "内置账号池"}
+                      </div>
+                      <div className="truncate text-xs text-muted-foreground" title={channel.models?.join(", ")}>
+                        {channel.models?.join(", ")}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 text-xs tabular-nums">
+                        <Badge variant="outline">权重 {channel.weight}</Badge>
+                        <Badge variant="outline">优先级 {channel.priority}</Badge>
+                        <Badge variant="outline">超时 {channel.timeout ? `${channel.timeout}s` : "未设置"}</Badge>
+                      </div>
+                      <div>
+                        <Badge variant={channel.enabled ? "success" : "secondary"} className="w-fit">
+                          {channel.enabled ? "启用" : "禁用"}
+                        </Badge>
+                      </div>
+                      <div className="min-w-0 space-y-2">
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="size-8"
+                            title="编辑"
+                            aria-label={`编辑渠道 ${channel.name}`}
+                            onClick={() => openEditDialog(channel)}
+                          >
+                            <Pencil className="size-3.5" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={refreshingChannelId === channel.id}
+                            onClick={() => void handleRefreshModels(channel)}
+                          >
+                            {refreshingChannelId === channel.id ? <LoaderCircle className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
+                            获取
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={testingChannelId === channel.id}
+                            onClick={() => openModelTestDialog(channel)}
+                          >
+                            {testingChannelId === channel.id ? <LoaderCircle className="size-3.5 animate-spin" /> : <TestTube className="size-3.5" />}
+                            测试
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={savingChannelId === channel.id}
+                            onClick={() => void handleToggle(channel)}
+                          >
+                            {savingChannelId === channel.id ? <LoaderCircle className="size-3.5 animate-spin" /> : null}
+                            {channel.enabled ? "禁用" : "启用"}
+                          </Button>
+                          {channel.id !== "internal_pool" ? (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="size-8 text-[#b42d19] hover:bg-[#feece8] hover:text-[#962212]"
+                              title="删除"
+                              aria-label={`删除渠道 ${channel.name}`}
+                              disabled={savingChannelId === channel.id}
+                              onClick={() => void handleDelete(channel)}
+                            >
+                              <Trash2 className="size-3.5" />
+                            </Button>
+                          ) : null}
+                        </div>
+                        {testResult ? (
+                          <div
+                            className={
+                              testResult.ok
+                                ? "flex min-w-0 items-center gap-1.5 text-xs text-[#0f6b43]"
+                                : "flex min-w-0 items-center gap-1.5 text-xs text-[#b42d19]"
+                            }
+                            title={
+                              testResult.ok
+                                ? (testResult.passed_models || testResult.tested_models).join(", ")
+                                : testResult.results?.map((item) => `${item.model}: ${item.error}`).join("; ") ||
+                                  testResult.missing_models.join(", ") ||
+                                  testResult.error
+                            }
+                          >
+                            {testResult.ok ? <CheckCircle2 className="size-3.5 shrink-0" /> : <XCircle className="size-3.5 shrink-0" />}
+                            <span className="truncate tabular-nums">
+                              {testResult.ok
+                                ? `${testResult.passed_models?.length ?? testResult.tested_models.length} 个模型生图通过 · ${testResult.latency_ms}ms`
+                                : (testResult.failed_models?.length || testResult.missing_models.length) > 0
+                                  ? `失败 ${(testResult.failed_models || testResult.missing_models).join(", ")}`
+                                  : testResult.error || "模型测试失败"}
+                            </span>
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
         </CardContent>
       </Card>
 
       <Dialog open={Boolean(modelTestChannel)} onOpenChange={(open) => (!open ? setModelTestChannel(null) : null)}>
-        <DialogContent showCloseButton={false} className="flex max-h-[86vh] w-[min(94vw,680px)] max-w-none flex-col overflow-hidden rounded-lg p-0">
-          <DialogHeader className="border-b border-rose-100 px-5 pt-5 pb-4 sm:px-6">
+        <DialogContent showCloseButton={false} className="flex max-h-[86vh] w-[min(94vw,680px)] max-w-none flex-col overflow-hidden p-0">
+          <DialogHeader className="border-b border-border px-5 pt-5 pb-4 sm:px-6">
             <DialogTitle>选择生图测试模型</DialogTitle>
-            <DialogDescription className="leading-6 text-stone-500">
+            <DialogDescription className="leading-6">
               {modelTestChannel ? `${modelTestChannel.name} · ${channelTypeLabel(modelTestChannel)}` : "选择要测试的模型"}
               <span className="block">每个所选模型会实际生成一张测试图片，可能产生渠道费用；收到图片后才算通过。</span>
             </DialogDescription>
@@ -592,73 +593,61 @@ function ChannelsContent() {
 
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="text-sm font-medium text-stone-800">已选 {selectedTestModels.length} / {candidateTestModels.length}</div>
+              <div className="text-sm font-medium tabular-nums text-foreground">已选 {selectedTestModels.length} / {candidateTestModels.length}</div>
               <div className="flex gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-8 rounded-lg border-rose-100 bg-white"
-                  onClick={() => setSelectedTestModels(candidateTestModels)}
-                >
+                <Button type="button" variant="outline" size="sm" onClick={() => setSelectedTestModels(candidateTestModels)}>
                   全选
                 </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-8 rounded-lg border-rose-100 bg-white"
-                  onClick={() => setSelectedTestModels([])}
-                >
+                <Button type="button" variant="outline" size="sm" onClick={() => setSelectedTestModels([])}>
                   清空
                 </Button>
               </div>
             </div>
 
             {candidateTestModels.length > 0 ? (
-              <div className="grid max-h-[46vh] gap-2 overflow-y-auto rounded-lg border border-rose-100 bg-white/70 p-3 sm:grid-cols-2">
+              <div className="grid max-h-[46vh] gap-2 overflow-y-auto rounded-lg border border-border bg-secondary/35 p-3 sm:grid-cols-2">
                 {candidateTestModels.map((model) => (
-                  <label key={model} className="flex min-w-0 items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-rose-50/80">
+                  <label key={model} className="flex min-w-0 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-card">
                     <Checkbox
                       checked={selectedTestModelSet.has(model)}
                       onCheckedChange={(checked) => toggleTestModel(model, checked === true)}
                     />
-                    <span className="truncate text-stone-700" title={model}>{model}</span>
+                    <span className="truncate font-mono text-xs text-foreground" title={model}>{model}</span>
                   </label>
                 ))}
               </div>
             ) : (
-              <div className="rounded-lg border border-rose-100 bg-white/70 p-4 text-sm text-stone-500">
+              <div className="rounded-lg border border-border bg-secondary/35 p-4 text-sm text-muted-foreground">
                 该渠道还没有配置可勾选的模型。
               </div>
             )}
 
             <div role="status" aria-live="polite" className="space-y-2 text-sm">
               {modelTestChannel && testingChannelId === modelTestChannel.id ? (
-                <p className="text-stone-500">正在向渠道发送生图请求，请等待图片结果…</p>
+                <p className="text-muted-foreground">正在向渠道发送生图请求，请等待图片结果…</p>
               ) : modelTestResult ? (
-                <div className="space-y-2 rounded-lg border border-rose-100 bg-white/70 p-3">
-                  <p className="font-medium text-stone-700">上次测试结果 · {modelTestResult.latency_ms}ms</p>
+                <div className="space-y-2 rounded-lg border border-border bg-secondary/35 p-3">
+                  <p className="font-medium tabular-nums text-foreground">上次测试结果 · {modelTestResult.latency_ms}ms</p>
                   {modelTestResult.results?.map((result) => (
-                    <div key={result.model} className={result.ok ? "text-emerald-700" : "text-rose-600"}>
+                    <div key={result.model} className={result.ok ? "text-[#0f6b43]" : "text-[#b42d19]"}>
                       <p className="break-words">{result.model}：{result.ok ? `通过，返回 ${result.image_count} 张图片` : "失败"}</p>
                       {result.error ? <p className="mt-1 break-words text-xs leading-5">{result.error}</p> : null}
                     </div>
                   ))}
                   {!modelTestResult.results?.length && modelTestResult.error ? (
-                    <p className="break-words text-rose-600">{modelTestResult.error}</p>
+                    <p className="break-words text-[#b42d19]">{modelTestResult.error}</p>
                   ) : null}
                 </div>
               ) : null}
             </div>
           </div>
 
-          <DialogFooter className="border-t border-rose-100 px-5 py-4 sm:px-6">
-            <Button variant="outline" className="h-10 rounded-xl border-rose-100 bg-white" onClick={() => setModelTestChannel(null)}>
+          <DialogFooter className="border-t border-border px-5 py-4 sm:px-6">
+            <Button variant="outline" className="h-10" onClick={() => setModelTestChannel(null)}>
               取消
             </Button>
             <Button
-              className="h-10 rounded-xl bg-rose-500 text-white hover:bg-rose-600"
+              className="h-10"
               disabled={!modelTestChannel || selectedTestModels.length <= 0 || testingChannelId === modelTestChannel.id}
               onClick={() => void handleTestModels()}
             >
@@ -670,21 +659,21 @@ function ChannelsContent() {
       </Dialog>
 
       <Dialog open={Boolean(editingChannel)} onOpenChange={(open) => (!open ? setEditingChannel(null) : null)}>
-        <DialogContent showCloseButton={false} className="flex max-h-[88vh] w-[min(94vw,760px)] max-w-none flex-col overflow-hidden rounded-lg p-0">
-          <DialogHeader className="border-b border-rose-100 px-5 pt-5 pb-4 sm:px-6">
+        <DialogContent showCloseButton={false} className="flex max-h-[88vh] w-[min(94vw,760px)] max-w-none flex-col overflow-hidden p-0">
+          <DialogHeader className="border-b border-border px-5 pt-5 pb-4 sm:px-6">
             <DialogTitle>{isEditingInternal ? "配置内置账号池" : "编辑渠道配置"}</DialogTitle>
-            <DialogDescription className="leading-6 text-stone-500">
+            <DialogDescription className="leading-6">
               {isEditingInternal ? "内置账号池仅控制是否允许回落调用本地账号。" : "修改渠道名称、地址、模型范围和路由参数。"}
             </DialogDescription>
           </DialogHeader>
 
           <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
-            <label className="flex items-center gap-3 rounded-lg border border-rose-100 bg-white/70 px-4 py-3 text-sm">
+            <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-secondary/40 px-4 py-3 text-sm">
               <Checkbox
                 checked={editForm.enabled}
                 onCheckedChange={(checked) => setEditForm((current) => ({ ...current, enabled: checked === true }))}
               />
-              <span className="font-medium text-stone-800">启用该渠道</span>
+              <span className="font-medium text-foreground">启用该渠道</span>
             </label>
 
             {isEditingInternal ? (
@@ -698,14 +687,14 @@ function ChannelsContent() {
                         value={editForm[field.key]}
                         onChange={(event) => updateEditField(field.key, event.target.value)}
                         placeholder={field.placeholder}
-                        className="h-10 rounded-xl border-rose-100 bg-white"
+                        className="tabular-nums"
                       />
                     </div>
                   ))}
                 </div>
-                <div className="space-y-2 rounded-lg border border-rose-100 bg-white/70 p-4 text-sm">
-                  <div className="font-semibold text-stone-800">内置模型</div>
-                  <div className="leading-6 text-stone-500">{editForm.models}</div>
+                <div className="space-y-2 rounded-lg border border-border bg-secondary/35 p-4 text-sm">
+                  <div className="font-semibold text-foreground">内置模型</div>
+                  <div className="font-mono text-xs leading-6 text-muted-foreground">{editForm.models}</div>
                 </div>
               </div>
             ) : (
@@ -718,7 +707,7 @@ function ChannelsContent() {
                         value={editForm.models}
                         onChange={(event) => updateEditField("models", event.target.value)}
                         placeholder={field.placeholder}
-                        className="min-h-24 rounded-xl border-rose-100 bg-white"
+                        className="min-h-24 font-mono text-xs"
                       />
                     ) : (
                       <Input
@@ -727,7 +716,6 @@ function ChannelsContent() {
                         onChange={(event) => updateEditField(field.key, event.target.value)}
                         placeholder={field.placeholder}
                         autoComplete={field.key === "api_key" ? "new-password" : undefined}
-                        className="h-10 rounded-xl border-rose-100 bg-white"
                       />
                     )}
                   </div>
@@ -736,12 +724,12 @@ function ChannelsContent() {
             )}
           </div>
 
-          <DialogFooter className="border-t border-rose-100 px-5 py-4 sm:px-6">
-            <Button variant="outline" className="h-10 rounded-xl border-rose-100 bg-white" onClick={() => setEditingChannel(null)}>
+          <DialogFooter className="border-t border-border px-5 py-4 sm:px-6">
+            <Button variant="outline" className="h-10" onClick={() => setEditingChannel(null)}>
               取消
             </Button>
             <Button
-              className="h-10 rounded-xl bg-rose-500 text-white hover:bg-rose-600"
+              className="h-10"
               disabled={Boolean(editingChannel && savingChannelId === editingChannel.id)}
               onClick={() => void handleSaveEdit()}
             >
@@ -760,7 +748,7 @@ export default function ChannelsPage() {
   if (isCheckingAuth || !session) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center">
-        <LoaderCircle className="size-5 animate-spin text-rose-400" />
+        <LoaderCircle className="size-5 animate-spin text-primary" />
       </div>
     );
   }

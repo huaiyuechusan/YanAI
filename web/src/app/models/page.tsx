@@ -163,44 +163,45 @@ function ModelsContent() {
   };
 
   return (
-    <section className="h-full min-h-0 space-y-5 overflow-y-auto pr-1 pb-8 [scrollbar-color:rgba(244,114,182,.45)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-rose-300/55 [&::-webkit-scrollbar-track]:bg-transparent">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <div className="text-xs font-semibold tracking-[0.18em] text-rose-400 uppercase">Models</div>
-          <h1 className="text-2xl font-semibold tracking-tight">模型管理</h1>
+    <section className="space-y-5 pb-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">模型管理</h1>
+          <p className="mt-1 text-sm text-muted-foreground">同步各渠道可用模型并维护 Token 与按次计费标准</p>
         </div>
-        <Button variant="outline" className="h-10 rounded-xl border-rose-100 bg-white" onClick={() => void load()}>
+        <Button variant="outline" className="h-10" onClick={() => void load()}>
           {isLoading ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
           刷新
         </Button>
       </div>
 
-      <Card className="rounded-lg border-white/80 bg-white/80 shadow-sm">
+      <Card>
         <CardContent className="space-y-4 p-5">
-          <div className="flex items-center gap-2 text-sm font-semibold text-stone-800">
-            <ServerCog className="size-4 text-rose-500" />
+          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <ServerCog className="size-4 text-primary" />
             渠道模型
           </div>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {channels.map((channel) => (
-              <div key={channel.id} className="grid gap-3 rounded-lg border border-rose-50 bg-white/70 p-4 text-sm">
+              <div key={channel.id} className="grid min-w-0 gap-3 rounded-lg border border-border bg-secondary/30 p-4 text-sm">
                 <div className="flex min-w-0 items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="truncate font-medium text-stone-900">{channelLabel(channel)}</div>
-                    <div className="truncate text-xs text-stone-400">{channel.base_url || channel.type}</div>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-medium text-foreground">{channelLabel(channel)}</div>
+                    <div className="truncate font-mono text-xs text-muted-foreground">{channel.base_url || channel.type}</div>
                   </div>
-                  <Badge variant={channel.enabled ? "success" : "secondary"}>{channel.enabled ? "启用" : "禁用"}</Badge>
+                  <Badge variant={channel.enabled ? "success" : "secondary"} className="shrink-0">
+                    {channel.enabled ? "启用" : "禁用"}
+                  </Badge>
                 </div>
-                <div className="flex items-center justify-between gap-3 text-xs text-stone-500">
+                <div className="flex items-center justify-between gap-3 text-xs tabular-nums text-muted-foreground">
                   <span>{channel.model_count ?? channel.models?.length ?? 0} 个模型</span>
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-8 rounded-lg border-rose-100 bg-white"
                     onClick={() => void refreshModels(channel)}
                     disabled={Boolean(refreshingChannel)}
                   >
-                    {refreshingChannel === channel.id ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+                    {refreshingChannel === channel.id ? <LoaderCircle className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
                     获取
                   </Button>
                 </div>
@@ -210,25 +211,25 @@ function ModelsContent() {
         </CardContent>
       </Card>
 
-      <Card className="rounded-lg border-white/80 bg-white/80 shadow-sm">
+      <Card>
         <CardContent className="space-y-4 p-5">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-center gap-2 text-sm font-semibold text-stone-800">
-              <BadgeDollarSign className="size-4 text-rose-500" />
+            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <BadgeDollarSign className="size-4 text-primary" />
               计费标准
             </div>
             <div className="grid gap-2 sm:grid-cols-[minmax(180px,260px)_180px]">
               <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-stone-400" />
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="搜索模型或渠道"
-                  className="h-10 rounded-xl border-rose-100 bg-white pl-9"
+                  className="pl-9"
                 />
               </div>
               <Select value={channelFilter} onValueChange={setChannelFilter}>
-                <SelectTrigger className="h-10 rounded-xl border-rose-100 bg-white">
+                <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -243,31 +244,32 @@ function ModelsContent() {
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-lg border border-rose-50 bg-white/70">
-            <div className="hidden border-b border-rose-50 px-4 py-3 text-xs font-semibold text-stone-500 xl:grid xl:grid-cols-[minmax(190px,1.3fr)_minmax(150px,1fr)_116px_130px_130px_110px_120px_88px] xl:items-center xl:gap-3">
-              <div>模型</div>
-              <div>渠道</div>
-              <div>模式</div>
-              <div>输入价/1M</div>
-              <div>输出价/1M</div>
-              <div>补全倍率</div>
-              <div>固定价/次</div>
-              <div>操作</div>
-            </div>
-            {isLoading ? (
-              <div className="flex h-44 items-center justify-center">
-                <LoaderCircle className="size-5 animate-spin text-rose-400" />
+          <div className="overflow-x-auto rounded-lg border border-border bg-card">
+            <div className="xl:min-w-[1120px]">
+              <div className="hidden border-b border-border bg-secondary/55 px-4 py-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground xl:grid xl:grid-cols-[minmax(190px,1.3fr)_minmax(150px,1fr)_116px_130px_130px_110px_120px_88px] xl:items-center xl:gap-3">
+                <div>模型</div>
+                <div>渠道</div>
+                <div>模式</div>
+                <div>输入价/1M</div>
+                <div>输出价/1M</div>
+                <div>补全倍率</div>
+                <div>固定价/次</div>
+                <div>操作</div>
               </div>
-            ) : filteredModels.length === 0 ? (
-              <div className="px-4 py-12 text-center text-sm text-stone-400">没有匹配的模型</div>
-            ) : (
-              filteredModels.map((model) => {
-                const draft = drafts[model.model] ?? pricingToDraft(model.pricing);
-                return (
-                  <div key={model.model} className="grid gap-3 border-b border-rose-50 px-4 py-4 text-sm last:border-0 xl:grid-cols-[minmax(190px,1.3fr)_minmax(150px,1fr)_116px_130px_130px_110px_120px_88px] xl:items-center">
+              {isLoading ? (
+                <div className="flex h-44 items-center justify-center">
+                  <LoaderCircle className="size-5 animate-spin text-primary" />
+                </div>
+              ) : filteredModels.length === 0 ? (
+                <div className="px-4 py-12 text-center text-sm text-muted-foreground">没有匹配的模型</div>
+              ) : (
+                filteredModels.map((model) => {
+                  const draft = drafts[model.model] ?? pricingToDraft(model.pricing);
+                  return (
+                    <div key={model.model} className="grid gap-3 border-b border-border/70 px-4 py-3.5 text-sm transition-colors last:border-0 hover:bg-secondary/30 xl:grid-cols-[minmax(190px,1.3fr)_minmax(150px,1fr)_116px_130px_130px_110px_120px_88px] xl:items-center">
                     <div className="min-w-0">
-                      <div className="truncate font-medium text-stone-950">{model.model}</div>
-                      <div className="mt-1 flex items-center gap-2 text-xs text-stone-400">
+                      <div className="truncate font-mono text-xs font-semibold text-foreground">{model.model}</div>
+                      <label className="mt-1.5 flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
                         <Checkbox
                           checked={draft.enabled}
                           onCheckedChange={(checked) => updateDraft(model, { enabled: Boolean(checked) })}
@@ -275,7 +277,7 @@ function ModelsContent() {
                         />
                         <span>{draft.enabled ? "参与计费" : "停用计费"}</span>
                         {model.configured ? <Badge variant="secondary">已配置</Badge> : null}
-                      </div>
+                      </label>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {model.channels.length > 0 ? (
@@ -285,11 +287,11 @@ function ModelsContent() {
                           </Badge>
                         ))
                       ) : (
-                        <span className="text-xs text-stone-400">自定义模型</span>
+                        <span className="text-xs text-muted-foreground">自定义模型</span>
                       )}
                     </div>
                     <Select value={draft.billing_mode} onValueChange={(value) => updateDraft(model, { billing_mode: value as BillingMode })}>
-                      <SelectTrigger className="h-10 rounded-xl border-rose-100 bg-white">
+                      <SelectTrigger className="h-9">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -298,51 +300,56 @@ function ModelsContent() {
                       </SelectContent>
                     </Select>
                     <Input
+                      aria-label={`${model.model} 输入价/1M`}
                       type="number"
                       min="0"
                       step="0.000001"
                       value={draft.input_price_per_million}
                       onChange={(event) => updateDraft(model, { input_price_per_million: event.target.value })}
-                      className="h-10 rounded-xl border-rose-100 bg-white"
+                      className="h-9 tabular-nums"
                     />
                     <Input
+                      aria-label={`${model.model} 输出价/1M`}
                       type="number"
                       min="0"
                       step="0.000001"
                       value={draft.output_price_per_million}
                       onChange={(event) => updateDraft(model, { output_price_per_million: event.target.value })}
-                      className="h-10 rounded-xl border-rose-100 bg-white"
+                      className="h-9 tabular-nums"
                     />
                     <Input
+                      aria-label={`${model.model} 补全倍率`}
                       type="number"
                       min="0"
                       step="0.01"
                       value={draft.completion_ratio}
                       onChange={(event) => updateDraft(model, { completion_ratio: event.target.value })}
-                      className="h-10 rounded-xl border-rose-100 bg-white"
+                      className="h-9 tabular-nums"
                     />
                     <Input
+                      aria-label={`${model.model} 固定价/次`}
                       type="number"
                       min="0"
                       step="0.000001"
                       value={draft.model_price}
                       onChange={(event) => updateDraft(model, { model_price: event.target.value })}
-                      className="h-10 rounded-xl border-rose-100 bg-white"
+                      className="h-9 tabular-nums"
                     />
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-10 rounded-xl border-rose-100 bg-white"
+                      className="h-9"
                       onClick={() => void savePricing(model)}
                       disabled={Boolean(savingModel)}
                     >
-                      {savingModel === model.model ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
+                      {savingModel === model.model ? <LoaderCircle className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
                       保存
                     </Button>
                   </div>
                 );
               })
             )}
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -355,7 +362,7 @@ export default function ModelsPage() {
   if (isCheckingAuth || !session) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center">
-        <LoaderCircle className="size-5 animate-spin text-rose-400" />
+        <LoaderCircle className="size-5 animate-spin text-primary" />
       </div>
     );
   }

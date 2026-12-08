@@ -484,26 +484,21 @@ export function Sub2APIConnections() {
 
   return (
     <>
-      <Card className="rounded-lg border-white/80 bg-white/80 shadow-sm">
-        <CardContent className="space-y-6 p-6">
-          <div className="flex items-start justify-between">
+      <Card>
+        <CardContent className="space-y-5 p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="flex size-10 items-center justify-center rounded-xl bg-stone-100">
-                <ServerCog className="size-5 text-stone-600" />
-              </div>
+              <ServerCog className="size-5 shrink-0 text-primary" />
               <div>
-                <h2 className="text-lg font-semibold tracking-tight">Sub2API 连接管理</h2>
-                <p className="text-sm text-stone-500">
+                <h2 className="text-base font-semibold tracking-tight text-foreground">Sub2API 连接管理</h2>
+                <p className="text-sm text-muted-foreground">
                   配置 Sub2API 服务器后，可查询其中的 OpenAI OAuth 账号并批量导入本地号池。
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-2">
-              {servers.length > 0 ? <Badge className="rounded-md px-2.5 py-1">{servers.length} 个连接</Badge> : null}
-              <Button
-                className="h-9 rounded-xl bg-stone-950 px-4 text-white hover:bg-stone-800"
-                onClick={openAddDialog}
-              >
+              {servers.length > 0 ? <Badge variant="secondary" className="tabular-nums">{servers.length} 个连接</Badge> : null}
+              <Button className="h-9" onClick={openAddDialog}>
                 <Plus className="size-4" />
                 添加连接
               </Button>
@@ -512,15 +507,13 @@ export function Sub2APIConnections() {
 
           {isLoading ? (
             <div className="flex items-center justify-center py-10">
-              <LoaderCircle className="size-5 animate-spin text-stone-400" />
+              <LoaderCircle className="size-5 animate-spin text-primary" />
             </div>
           ) : servers.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-3 rounded-xl bg-stone-50 px-6 py-10 text-center">
-              <ServerCog className="size-8 text-stone-300" />
-              <div className="space-y-1">
-                <p className="text-sm font-medium text-stone-600">暂无 Sub2API 连接</p>
-                <p className="text-sm text-stone-400">点击「添加连接」保存你的 Sub2API 信息。</p>
-              </div>
+            <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-secondary/35 px-6 py-10 text-center">
+              <ServerCog className="size-6 text-muted-foreground" />
+              <p className="text-sm font-medium text-foreground">暂无 Sub2API 连接</p>
+              <p className="text-xs text-muted-foreground">点击「添加连接」保存你的 Sub2API 信息。</p>
             </div>
           ) : (
             <div className="space-y-3">
@@ -533,38 +526,40 @@ export function Sub2APIConnections() {
                 return (
                   <div
                     key={server.id}
-                    className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3"
+                    className="flex flex-col gap-3 rounded-lg border border-border bg-card px-4 py-3.5"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <div className="text-sm font-medium text-stone-800">{server.name || server.base_url}</div>
-                        <div className="truncate text-xs text-stone-400">
+                        <div className="text-sm font-medium text-foreground">{server.name || server.base_url}</div>
+                        <div className="truncate font-mono text-xs text-muted-foreground">
                           {server.base_url}
                           {server.email ? ` · ${server.email}` : server.has_api_key ? " · API Key" : ""}
                           {server.group_id ? ` · 分组 ${server.group_id}` : " · 全部分组"}
                         </div>
                       </div>
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-0.5">
                         <button
                           type="button"
-                          className="rounded-lg p-2 text-stone-400 transition hover:bg-stone-100 hover:text-stone-700"
+                          aria-label={`编辑连接 ${server.name || server.base_url}`}
+                          className="cursor-pointer rounded-md p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-50"
                           onClick={() => openEditDialog(server)}
                           disabled={isBusy}
                           title="编辑"
                         >
-                          <Pencil className="size-4" />
+                          <Pencil className="size-3.5" />
                         </button>
                         <button
                           type="button"
-                          className="rounded-lg p-2 text-stone-400 transition hover:bg-rose-50 hover:text-rose-500"
+                          aria-label={`删除连接 ${server.name || server.base_url}`}
+                          className="cursor-pointer rounded-md p-2 text-[#b42d19] transition-colors hover:bg-[#feece8] hover:text-[#962212] disabled:opacity-50"
                           onClick={() => void handleDelete(server)}
                           disabled={isBusy}
                           title="删除"
                         >
                           {deletingId === server.id ? (
-                            <LoaderCircle className="size-4 animate-spin" />
+                            <LoaderCircle className="size-3.5 animate-spin" />
                           ) : (
-                            <Trash2 className="size-4" />
+                            <Trash2 className="size-3.5" />
                           )}
                         </button>
                       </div>
@@ -573,7 +568,7 @@ export function Sub2APIConnections() {
                     <div className="flex items-center gap-2">
                       <Button
                         variant="outline"
-                        className="h-8 rounded-lg border-stone-200 bg-white px-3 text-xs text-stone-600"
+                        size="sm"
                         onClick={() => void handleBrowseAccounts(server)}
                         disabled={isBusy}
                       >
@@ -586,7 +581,7 @@ export function Sub2APIConnections() {
                       </Button>
                       <Button
                         variant="outline"
-                        className="h-8 rounded-lg border-stone-200 bg-white px-3 text-xs text-stone-600"
+                        size="sm"
                         onClick={() => void handleBrowseLocalAccounts(server)}
                         disabled={isBusy}
                       >
@@ -600,8 +595,8 @@ export function Sub2APIConnections() {
                     </div>
 
                     {importJob ? (
-                      <div className="space-y-2 rounded-xl bg-stone-50 px-3 py-3">
-                        <div className="text-xs font-medium tracking-[0.16em] text-stone-400 uppercase">
+                      <div className="space-y-2 rounded-lg border border-border/80 bg-secondary/35 p-3">
+                        <div className="text-xs font-medium text-muted-foreground">
                           {importJob.direction === "local_to_remote" ? "本地导入到 Sub2API" : "Sub2API 同步到本地"}
                         </div>
                         {(() => {
@@ -610,13 +605,13 @@ export function Sub2APIConnections() {
                               ? Math.round((importJob.completed / importJob.total) * 100)
                               : 0;
                           return (
-                            <div className="rounded-lg border border-stone-200 bg-white px-3 py-3">
+                            <div className="rounded-lg border border-border bg-card p-3">
                               <div className="flex items-center justify-between gap-3">
                                 <div className="min-w-0">
-                                  <div className="text-sm font-medium text-stone-700">
+                                  <div className="text-sm font-medium tabular-nums text-foreground">
                                     状态 {importJob.status}，已处理 {importJob.completed}/{importJob.total}
                                   </div>
-                                  <div className="truncate text-xs text-stone-400">
+                                  <div className="truncate font-mono text-xs text-muted-foreground">
                                     任务 {importJob.job_id.slice(0, 8)} · {importJob.created_at}
                                   </div>
                                 </div>
@@ -628,18 +623,18 @@ export function Sub2APIConnections() {
                                         ? "danger"
                                         : "info"
                                   }
-                                  className="rounded-md"
+                                  className="tabular-nums"
                                 >
                                   {progress}%
                                 </Badge>
                               </div>
-                              <div className="mt-3 h-2 overflow-hidden rounded-full bg-stone-200">
+                              <div className="mt-3 h-2 overflow-hidden rounded-full bg-secondary">
                                 <div
-                                  className="h-full rounded-full bg-stone-900 transition-all"
+                                  className="h-full rounded-full bg-primary transition-all"
                                   style={{ width: `${progress}%` }}
                                 />
                               </div>
-                              <div className="mt-2 flex flex-wrap gap-2 text-xs text-stone-500">
+                              <div className="mt-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
                                 <span>{importJob.direction === "local_to_remote" ? "导入" : "新增"} {importJob.added}</span>
                                 <span>跳过 {importJob.skipped}</span>
                                 {importJob.direction === "local_to_remote" ? null : <span>刷新 {importJob.refreshed}</span>}
@@ -656,8 +651,8 @@ export function Sub2APIConnections() {
             </div>
           )}
 
-          <div className="rounded-xl bg-stone-50 px-4 py-3 text-sm leading-6 text-stone-500">
-            <p className="font-medium text-stone-600">使用说明</p>
+          <div className="rounded-xl border border-border/70 bg-secondary/50 px-4 py-3 text-sm leading-6 text-muted-foreground">
+            <p className="font-medium text-foreground">使用说明</p>
             <ul className="mt-1 list-inside list-disc space-y-0.5">
               <li>输入 Sub2API 地址和管理员账户（或 Admin API Key），保存为一个连接。</li>
               <li>点击某个连接的「同步」会拉取其中 platform=openai 且 type=oauth 的账号列表。</li>
@@ -678,16 +673,16 @@ export function Sub2APIConnections() {
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-stone-700">名称（可选）</label>
+              <label className="text-sm font-medium text-foreground">名称（可选）</label>
               <Input
                 value={formName}
                 onChange={(event) => setFormName(event.target.value)}
                 placeholder="例如：自建 sub2api"
-                className="h-11 rounded-xl border-stone-200 bg-white"
+                className="h-11"
               />
             </div>
             <div className="space-y-2">
-              <label className="flex items-center gap-1.5 text-sm font-medium text-stone-700">
+              <label className="flex items-center gap-1.5 text-sm font-medium text-foreground">
                 <Link2 className="size-3.5" />
                 Sub2API 地址
               </label>
@@ -695,13 +690,13 @@ export function Sub2APIConnections() {
                 value={formBaseUrl}
                 onChange={(event) => setFormBaseUrl(event.target.value)}
                 placeholder="http://your-sub2api-host:8080"
-                className="h-11 rounded-xl border-stone-200 bg-white"
+                className="h-11"
               />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium text-stone-700">认证方式</label>
+              <label className="text-sm font-medium text-foreground">认证方式</label>
               <Select value={authMode} onValueChange={(value) => setAuthMode(value as AuthMode)}>
-                <SelectTrigger className="h-11 rounded-xl border-stone-200 bg-white">
+                <SelectTrigger className="h-11">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -713,7 +708,7 @@ export function Sub2APIConnections() {
             {authMode === "password" ? (
               <>
                 <div className="space-y-2">
-                  <label className="flex items-center gap-1.5 text-sm font-medium text-stone-700">
+                  <label className="flex items-center gap-1.5 text-sm font-medium text-foreground">
                     <Mail className="size-3.5" />
                     管理员邮箱
                   </label>
@@ -721,11 +716,11 @@ export function Sub2APIConnections() {
                     value={formEmail}
                     onChange={(event) => setFormEmail(event.target.value)}
                     placeholder="admin@example.com"
-                    className="h-11 rounded-xl border-stone-200 bg-white"
+                    className="h-11"
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="flex items-center gap-1.5 text-sm font-medium text-stone-700">
+                  <label className="flex items-center gap-1.5 text-sm font-medium text-foreground">
                     <Unplug className="size-3.5" />
                     管理员密码
                   </label>
@@ -735,11 +730,11 @@ export function Sub2APIConnections() {
                       value={formPassword}
                       onChange={(event) => setFormPassword(event.target.value)}
                       placeholder={editingServer ? "留空则不修改密码" : "管理员密码"}
-                      className="h-11 rounded-xl border-stone-200 bg-white pr-10"
+                      className="h-11 pr-10"
                     />
                     <button
                       type="button"
-                      className="absolute top-1/2 right-3 -translate-y-1/2 text-stone-400 transition hover:text-stone-600"
+                      className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
                       onClick={() => setShowSecret((prev) => !prev)}
                     >
                       {showSecret ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -749,7 +744,7 @@ export function Sub2APIConnections() {
               </>
             ) : (
               <div className="space-y-2">
-                <label className="flex items-center gap-1.5 text-sm font-medium text-stone-700">
+                <label className="flex items-center gap-1.5 text-sm font-medium text-foreground">
                   <Unplug className="size-3.5" />
                   Admin API Key
                 </label>
@@ -759,11 +754,11 @@ export function Sub2APIConnections() {
                     value={formApiKey}
                     onChange={(event) => setFormApiKey(event.target.value)}
                     placeholder={editingServer ? "留空则不修改密钥" : "Sub2API Admin API Key"}
-                    className="h-11 rounded-xl border-stone-200 bg-white pr-10"
+                    className="h-11 pr-10"
                   />
                   <button
                     type="button"
-                    className="absolute top-1/2 right-3 -translate-y-1/2 text-stone-400 transition hover:text-stone-600"
+                    className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
                     onClick={() => setShowSecret((prev) => !prev)}
                   >
                     {showSecret ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -772,13 +767,13 @@ export function Sub2APIConnections() {
               </div>
             )}
             <div className="space-y-2">
-              <label className="flex items-center gap-1.5 text-sm font-medium text-stone-700">
+              <label className="flex items-center gap-1.5 text-sm font-medium text-foreground">
                 <Layers className="size-3.5" />
                 分组（可选）
               </label>
               {remoteGroups && remoteGroups.length > 0 ? (
                 <Select value={formGroupId || "__all__"} onValueChange={(value) => setFormGroupId(value === "__all__" ? "" : value)}>
-                  <SelectTrigger className="h-11 rounded-xl border-stone-200 bg-white">
+                  <SelectTrigger className="h-11">
                     <SelectValue placeholder="选择分组" />
                   </SelectTrigger>
                   <SelectContent>
@@ -800,15 +795,15 @@ export function Sub2APIConnections() {
                   value={formGroupId}
                   onChange={(event) => setFormGroupId(event.target.value)}
                   placeholder="留空则同步所有分组；或填写分组 ID / ungrouped"
-                  className="h-11 rounded-xl border-stone-200 bg-white"
+                  className="h-11"
                 />
               )}
               {editingServer ? (
-                <div className="flex items-center justify-between gap-2 text-xs text-stone-500">
+                <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                   <span>同步时会用分组 ID 过滤，留空 = 同步所有 OpenAI OAuth 账号。</span>
                   <Button
                     variant="outline"
-                    className="h-8 rounded-lg border-stone-200 bg-white px-2 text-xs text-stone-600"
+                    size="sm"
                     onClick={() => void handleFetchGroups()}
                     disabled={isLoadingGroups}
                   >
@@ -821,7 +816,7 @@ export function Sub2APIConnections() {
                   </Button>
                 </div>
               ) : (
-                <div className="text-xs text-stone-500">
+                <div className="text-xs text-muted-foreground">
                   添加完连接后可在编辑对话框里点「拉取分组」选择具体分组。
                 </div>
               )}
@@ -829,15 +824,15 @@ export function Sub2APIConnections() {
           </div>
           <DialogFooter className="pt-2">
             <Button
-              variant="secondary"
-              className="h-10 rounded-xl bg-stone-100 px-5 text-stone-700 hover:bg-stone-200"
+              variant="outline"
+              className="h-10"
               onClick={() => setDialogOpen(false)}
               disabled={isSaving}
             >
               取消
             </Button>
             <Button
-              className="h-10 rounded-xl bg-stone-950 px-5 text-white hover:bg-stone-800"
+              className="h-10"
               onClick={() => void handleSave()}
               disabled={isSaving}
             >
@@ -859,7 +854,7 @@ export function Sub2APIConnections() {
 
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="relative min-w-[260px]">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-stone-400" />
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={accountQuery}
                 onChange={(event) => {
@@ -867,7 +862,7 @@ export function Sub2APIConnections() {
                   setAccountPage(1);
                 }}
                 placeholder="搜索邮箱、套餐或名称"
-                className="h-10 rounded-xl border-stone-200 bg-white pl-10"
+                className="h-10 pl-10"
               />
             </div>
             <div className="flex items-center gap-2">
@@ -878,7 +873,7 @@ export function Sub2APIConnections() {
                   setAccountPage(1);
                 }}
               >
-                <SelectTrigger className="h-10 w-[120px] rounded-xl border-stone-200 bg-white">
+                <SelectTrigger className="h-10 w-[120px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -891,7 +886,7 @@ export function Sub2APIConnections() {
               </Select>
               <Button
                 variant="outline"
-                className="h-10 rounded-xl border-stone-200 bg-white px-4 text-stone-700"
+                className="h-10 px-4"
                 onClick={() => handleToggleSelectAllFiltered(!allFilteredSelected)}
               >
                 {allFilteredSelected ? "取消全选" : "全选筛选结果"}
@@ -899,8 +894,8 @@ export function Sub2APIConnections() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-stone-200">
-            <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3 text-sm text-stone-500">
+          <div className="rounded-xl border border-border">
+            <div className="flex items-center justify-between border-b border-border bg-secondary/45 px-4 py-3 text-sm text-muted-foreground">
               <div className="flex items-center gap-3">
                 <Checkbox
                   checked={allFilteredSelected}
@@ -912,13 +907,13 @@ export function Sub2APIConnections() {
             </div>
             <div className="max-h-[420px] overflow-auto">
               {pagedAccounts.length === 0 ? (
-                <div className="flex items-center justify-center py-12 text-sm text-stone-400">没有匹配的账号</div>
+                <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">没有匹配的账号</div>
               ) : (
-                <div className="divide-y divide-stone-100">
+                <div className="divide-y divide-border/70">
                   {pagedAccounts.map((item) => (
                     <label
                       key={item.id}
-                      className="flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-stone-50"
+                      className="flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-secondary/40"
                     >
                       <Checkbox
                         checked={selectedIds.includes(item.id)}
@@ -926,11 +921,11 @@ export function Sub2APIConnections() {
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <span className="truncate text-sm font-medium text-stone-700">
+                          <span className="truncate text-sm font-medium text-foreground">
                             {item.email || item.name || item.id}
                           </span>
                           {item.plan_type ? (
-                            <Badge className="rounded-md bg-stone-100 text-stone-600">{item.plan_type}</Badge>
+                            <Badge variant="secondary">{item.plan_type}</Badge>
                           ) : null}
                           {item.status ? (
                             <Badge
@@ -941,7 +936,7 @@ export function Sub2APIConnections() {
                             </Badge>
                           ) : null}
                         </div>
-                        <div className="truncate text-xs text-stone-400">
+                        <div className="truncate text-xs text-muted-foreground">
                           id {item.id}
                           {item.expires_at ? ` · 过期 ${item.expires_at}` : ""}
                         </div>
@@ -953,7 +948,7 @@ export function Sub2APIConnections() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between text-sm text-stone-500">
+          <div className="flex items-center justify-between text-sm text-muted-foreground">
             <span>
               第 {filteredAccounts.length === 0 ? 0 : (safeAccountPage - 1) * currentPageSize + 1} -{" "}
               {Math.min(safeAccountPage * currentPageSize, filteredAccounts.length)} 条，共 {filteredAccounts.length} 条
@@ -961,18 +956,18 @@ export function Sub2APIConnections() {
             <div className="flex items-center gap-2">
               <Button
                 variant="outline"
-                className="h-9 rounded-xl border-stone-200 bg-white px-3"
+                size="sm"
                 onClick={() => setAccountPage((prev) => Math.max(1, prev - 1))}
                 disabled={safeAccountPage <= 1}
               >
                 上一页
               </Button>
-              <span>
+              <span className="tabular-nums">
                 {safeAccountPage}/{accountPageCount}
               </span>
               <Button
                 variant="outline"
-                className="h-9 rounded-xl border-stone-200 bg-white px-3"
+                size="sm"
                 onClick={() => setAccountPage((prev) => Math.min(accountPageCount, prev + 1))}
                 disabled={safeAccountPage >= accountPageCount}
               >
@@ -983,15 +978,15 @@ export function Sub2APIConnections() {
 
           <DialogFooter className="pt-2">
             <Button
-              variant="secondary"
-              className="h-10 rounded-xl bg-stone-100 px-5 text-stone-700 hover:bg-stone-200"
+              variant="outline"
+              className="h-10"
               onClick={() => setBrowserOpen(false)}
               disabled={isStartingImport}
             >
               取消
             </Button>
             <Button
-              className="h-10 rounded-xl bg-stone-950 px-5 text-white hover:bg-stone-800"
+              className="h-10"
               onClick={() => void handleStartImport()}
               disabled={isStartingImport || selectedIds.length === 0}
             >
@@ -1013,7 +1008,7 @@ export function Sub2APIConnections() {
 
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="relative min-w-[260px]">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-stone-400" />
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={localAccountQuery}
                 onChange={(event) => {
@@ -1021,7 +1016,7 @@ export function Sub2APIConnections() {
                   setLocalAccountPage(1);
                 }}
                 placeholder="搜索邮箱、类型、状态或 ID"
-                className="h-10 rounded-xl border-stone-200 bg-white pl-10"
+                className="h-10 pl-10"
               />
             </div>
             <div className="flex items-center gap-2">
@@ -1032,7 +1027,7 @@ export function Sub2APIConnections() {
                   setLocalAccountPage(1);
                 }}
               >
-                <SelectTrigger className="h-10 w-[120px] rounded-xl border-stone-200 bg-white">
+                <SelectTrigger className="h-10 w-[120px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1045,7 +1040,7 @@ export function Sub2APIConnections() {
               </Select>
               <Button
                 variant="outline"
-                className="h-10 rounded-xl border-stone-200 bg-white px-4 text-stone-700"
+                className="h-10 px-4"
                 onClick={() => handleToggleSelectAllFilteredLocal(!allFilteredLocalSelected)}
               >
                 {allFilteredLocalSelected ? "取消全选" : "全选筛选结果"}
@@ -1053,8 +1048,8 @@ export function Sub2APIConnections() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-stone-200">
-            <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3 text-sm text-stone-500">
+          <div className="rounded-xl border border-border">
+            <div className="flex items-center justify-between border-b border-border bg-secondary/45 px-4 py-3 text-sm text-muted-foreground">
               <div className="flex items-center gap-3">
                 <Checkbox
                   checked={allFilteredLocalSelected}
@@ -1066,13 +1061,13 @@ export function Sub2APIConnections() {
             </div>
             <div className="max-h-[420px] overflow-auto">
               {pagedLocalAccounts.length === 0 ? (
-                <div className="flex items-center justify-center py-12 text-sm text-stone-400">没有匹配的本地账号</div>
+                <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">没有匹配的本地账号</div>
               ) : (
-                <div className="divide-y divide-stone-100">
+                <div className="divide-y divide-border/70">
                   {pagedLocalAccounts.map((item) => (
                     <label
                       key={item.id}
-                      className="flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-stone-50"
+                      className="flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-secondary/40"
                     >
                       <Checkbox
                         checked={selectedLocalIds.includes(item.id)}
@@ -1080,10 +1075,10 @@ export function Sub2APIConnections() {
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <span className="truncate text-sm font-medium text-stone-700">
+                          <span className="truncate text-sm font-medium text-foreground">
                             {item.email || item.user_id || item.id}
                           </span>
-                          <Badge className="rounded-md bg-stone-100 text-stone-600">{item.type}</Badge>
+                          <Badge variant="secondary">{item.type}</Badge>
                           <Badge
                             variant={item.status === "正常" ? "success" : item.status === "异常" ? "danger" : "info"}
                             className="rounded-md"
@@ -1091,7 +1086,7 @@ export function Sub2APIConnections() {
                             {item.status}
                           </Badge>
                         </div>
-                        <div className="truncate text-xs text-stone-400">
+                        <div className="truncate text-xs text-muted-foreground">
                           id {item.id} · 额度 {item.imageQuotaUnknown ? "未知" : item.quota}
                           {item.restoreAt ? ` · 恢复 ${item.restoreAt}` : ""}
                         </div>
@@ -1103,7 +1098,7 @@ export function Sub2APIConnections() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between text-sm text-stone-500">
+          <div className="flex items-center justify-between text-sm text-muted-foreground">
             <span>
               第 {filteredLocalAccounts.length === 0 ? 0 : (safeLocalAccountPage - 1) * currentLocalPageSize + 1} -{" "}
               {Math.min(safeLocalAccountPage * currentLocalPageSize, filteredLocalAccounts.length)} 条，共{" "}
@@ -1112,18 +1107,18 @@ export function Sub2APIConnections() {
             <div className="flex items-center gap-2">
               <Button
                 variant="outline"
-                className="h-9 rounded-xl border-stone-200 bg-white px-3"
+                size="sm"
                 onClick={() => setLocalAccountPage((prev) => Math.max(1, prev - 1))}
                 disabled={safeLocalAccountPage <= 1}
               >
                 上一页
               </Button>
-              <span>
+              <span className="tabular-nums">
                 {safeLocalAccountPage}/{localAccountPageCount}
               </span>
               <Button
                 variant="outline"
-                className="h-9 rounded-xl border-stone-200 bg-white px-3"
+                size="sm"
                 onClick={() => setLocalAccountPage((prev) => Math.min(localAccountPageCount, prev + 1))}
                 disabled={safeLocalAccountPage >= localAccountPageCount}
               >
@@ -1134,15 +1129,15 @@ export function Sub2APIConnections() {
 
           <DialogFooter className="pt-2">
             <Button
-              variant="secondary"
-              className="h-10 rounded-xl bg-stone-100 px-5 text-stone-700 hover:bg-stone-200"
+              variant="outline"
+              className="h-10"
               onClick={() => setExportOpen(false)}
               disabled={isStartingExport}
             >
               取消
             </Button>
             <Button
-              className="h-10 rounded-xl bg-stone-950 px-5 text-white hover:bg-stone-800"
+              className="h-10"
               onClick={() => void handleStartExport()}
               disabled={isStartingExport || selectedLocalIds.length === 0}
             >

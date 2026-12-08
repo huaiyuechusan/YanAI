@@ -55,29 +55,29 @@ export function ImageWebDAVCard() {
 
   return (
     <>
-      <Card className="rounded-lg border-white/80 bg-white/80 shadow-sm">
+      <Card>
         <CardContent className="flex flex-col gap-4 p-6 md:flex-row md:items-center md:justify-between">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-sm font-semibold text-stone-900">
-              <CloudUpload className="size-4 text-stone-500" />
+            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <CloudUpload className="size-4 text-primary" />
               图片 WebDAV 存储
             </div>
             {isLoading ? (
-              <div className="flex items-center gap-2 text-sm text-stone-500">
-                <LoaderCircle className="size-4 animate-spin" />
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <LoaderCircle className="size-4 animate-spin text-primary" />
                 加载中
               </div>
             ) : (
-              <div className="space-y-1 text-sm text-stone-600">
+              <div className="space-y-1 text-sm text-muted-foreground">
                 <div>{enabled ? "已启用自动保存" : "未启用自动保存"}</div>
-                <div className="break-all text-xs text-stone-500">{destination}</div>
+                <div className="break-all font-mono text-xs text-muted-foreground">{destination}</div>
               </div>
             )}
           </div>
           <Button
             type="button"
             variant="outline"
-            className="h-10 rounded-xl border-stone-200 bg-white px-4 text-stone-700"
+            className="h-10"
             onClick={() => setOpen(true)}
             disabled={isLoading}
           >

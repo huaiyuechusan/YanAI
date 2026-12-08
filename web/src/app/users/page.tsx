@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Copy, LoaderCircle, Plus, RefreshCw, Search, Trash2, UserRound } from "lucide-react";
+import { AlertTriangle, Coins, Copy, LoaderCircle, Plus, RefreshCw, Search, Trash2, UserCheck, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -162,19 +162,19 @@ function UsersPageContent() {
   };
 
   return (
-    <section className="space-y-5">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="space-y-1">
-          <div className="text-xs font-semibold tracking-[0.18em] text-rose-400 uppercase">Users</div>
-          <h1 className="text-2xl font-semibold tracking-tight">用户管理</h1>
+    <section className="space-y-5 pb-6">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">用户管理</h1>
+          <p className="mt-1 text-sm text-muted-foreground">管理个人用户账号状态、初始配额、额度调整与密码重置</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索邮箱或昵称" className="h-10 w-56 rounded-xl border-rose-100 bg-white" />
-          <Button className="h-10 rounded-xl bg-rose-500 text-white hover:bg-rose-600" onClick={() => void load()}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索邮箱或昵称" className="w-56" />
+          <Button className="h-10" onClick={() => void load()}>
             <Search className="size-4" />
             查询
           </Button>
-          <Button variant="outline" className="h-10 rounded-xl border-rose-100 bg-white" onClick={() => void load()}>
+          <Button variant="outline" className="h-10" onClick={() => void load()}>
             <RefreshCw className="size-4" />
             刷新
           </Button>
@@ -183,150 +183,173 @@ function UsersPageContent() {
 
       <div className="grid gap-3 md:grid-cols-3">
         {[
-          { label: "用户总数", value: items.length },
-          { label: "正常用户", value: activeCount },
-          { label: "剩余额度", value: totalQuota },
-        ].map((metric) => (
-          <Card key={metric.label} className="rounded-lg border-white/80 bg-white/80 shadow-sm">
-            <CardContent className="flex items-center justify-between p-5">
-              <div>
-                <div className="text-sm text-stone-500">{metric.label}</div>
-                <div className="mt-1 text-2xl font-semibold text-stone-950">{metric.value}</div>
-              </div>
-              <div className="rounded-2xl bg-rose-50 p-3 text-rose-500">
-                <UserRound className="size-5" />
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+          { label: "用户总数", value: items.length, icon: Users },
+          { label: "正常用户", value: activeCount, icon: UserCheck },
+          { label: "剩余总额度", value: totalQuota, icon: Coins },
+        ].map((metric) => {
+          const MetricIcon = metric.icon;
+          return (
+            <Card key={metric.label}>
+              <CardContent className="flex items-center justify-between p-5">
+                <div>
+                  <div className="text-xs font-medium text-muted-foreground">{metric.label}</div>
+                  <div className="mt-1.5 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                    {metric.value}
+                  </div>
+                </div>
+                <MetricIcon className="size-4 text-muted-foreground" />
+              </CardContent>
+            </Card>
+          );
+        })}
       </div>
 
-      <Card className="rounded-lg border-white/80 bg-white/80 shadow-sm">
+      <Card>
         <CardContent className="space-y-4 p-5">
-          <div className="flex items-center gap-2 text-sm font-semibold text-stone-800">
-            <Plus className="size-4 text-rose-500" />
+          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <Plus className="size-4 text-primary" />
             创建个人用户
           </div>
-          <div className="grid gap-3 md:grid-cols-[1.2fr_1fr_1fr_120px_auto]">
-            <Input value={creating.email} onChange={(event) => setCreating((current) => ({ ...current, email: event.target.value }))} placeholder="邮箱" className="h-10 rounded-xl border-rose-100 bg-white" />
-            <Input value={creating.name} onChange={(event) => setCreating((current) => ({ ...current, name: event.target.value }))} placeholder="昵称" className="h-10 rounded-xl border-rose-100 bg-white" />
-            <Input type="password" value={creating.password} onChange={(event) => setCreating((current) => ({ ...current, password: event.target.value }))} placeholder="初始密码" className="h-10 rounded-xl border-rose-100 bg-white" />
-            <Input type="number" value={creating.quota} onChange={(event) => setCreating((current) => ({ ...current, quota: event.target.value }))} placeholder="额度" className="h-10 rounded-xl border-rose-100 bg-white" />
-            <Button className="h-10 rounded-xl bg-rose-500 text-white hover:bg-rose-600" onClick={() => void handleCreate()}>
+          <div className="grid gap-3 md:grid-cols-[1.2fr_1fr_1fr_110px_auto]">
+            <Input aria-label="邮箱" value={creating.email} onChange={(event) => setCreating((current) => ({ ...current, email: event.target.value }))} placeholder="邮箱" />
+            <Input aria-label="昵称" value={creating.name} onChange={(event) => setCreating((current) => ({ ...current, name: event.target.value }))} placeholder="昵称" />
+            <Input aria-label="初始密码" type="password" value={creating.password} onChange={(event) => setCreating((current) => ({ ...current, password: event.target.value }))} placeholder="初始密码" />
+            <Input aria-label="初始额度" type="number" value={creating.quota} onChange={(event) => setCreating((current) => ({ ...current, quota: event.target.value }))} placeholder="额度" className="tabular-nums" />
+            <Button className="h-10" onClick={() => void handleCreate()}>
               创建
             </Button>
           </div>
         </CardContent>
       </Card>
 
-      <Card className="overflow-hidden rounded-lg border-white/80 bg-white/80 shadow-sm">
-        <CardContent className="p-0">
-          <div className="flex flex-wrap items-center gap-2 border-b border-rose-50 px-5 py-3">
+      <Card className="overflow-hidden">
+        <CardContent className="p-0 sm:p-0">
+          <div className="flex flex-wrap items-center gap-2 border-b border-border px-5 py-3">
             <Button
               variant="ghost"
-              className="h-8 rounded-lg px-3 text-rose-500 hover:bg-rose-50 hover:text-rose-600"
+              size="sm"
+              className="text-[#b42d19] hover:bg-[#feece8] hover:text-[#962212]"
               onClick={() => openDeleteUsers(selectedUsers)}
               disabled={selectedUsers.length === 0 || isDeleting}
             >
-              {isDeleting ? <LoaderCircle className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+              {isDeleting ? <LoaderCircle className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
               删除所选
             </Button>
             {selectedUsers.length > 0 ? (
-              <span className="rounded-lg bg-stone-100 px-2.5 py-1 text-xs font-medium text-stone-600">
+              <span className="rounded-md bg-accent px-2.5 py-0.5 text-xs font-medium tabular-nums text-accent-foreground">
                 已选择 {selectedUsers.length} 项
               </span>
             ) : null}
           </div>
-          <div className="grid grid-cols-[44px_minmax(220px,1.4fr)_120px_120px_120px_150px_300px] border-b border-rose-50 px-5 py-3 text-xs font-semibold uppercase tracking-[0.12em] text-stone-400">
-            <Checkbox
-              checked={allSelected}
-              onCheckedChange={(checked) => toggleSelectAll(Boolean(checked))}
-              aria-label="选择全部用户"
-            />
-            <span>用户</span>
-            <span>状态</span>
-            <span>额度</span>
-            <span>图片/消耗</span>
-            <span>最后登录</span>
-            <span>操作</span>
-          </div>
-          {isLoading ? (
-            <div className="flex h-40 items-center justify-center">
-              <LoaderCircle className="size-5 animate-spin text-rose-400" />
-            </div>
-          ) : items.length === 0 ? (
-            <div className="px-6 py-14 text-center text-sm text-stone-500">暂无用户</div>
-          ) : (
-            items.map((user) => (
-              <div key={user.id} className="grid grid-cols-[44px_minmax(220px,1.4fr)_120px_120px_120px_150px_300px] items-center border-b border-rose-50 px-5 py-4 text-sm last:border-0">
+          <div className="overflow-x-auto">
+            <div className="min-w-[1020px]">
+              <div className="grid grid-cols-[44px_minmax(220px,1.4fr)_90px_90px_120px_160px_300px] items-center gap-3 border-b border-border bg-secondary/55 px-5 py-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground">
                 <Checkbox
-                  checked={selectedIds.includes(user.id)}
-                  onCheckedChange={(checked) => {
-                    setSelectedIds((current) =>
-                      checked
-                        ? Array.from(new Set([...current, user.id]))
-                        : current.filter((id) => id !== user.id),
-                    );
-                  }}
-                  aria-label={`选择用户 ${user.email}`}
+                  checked={allSelected}
+                  onCheckedChange={(checked) => toggleSelectAll(Boolean(checked))}
+                  aria-label="选择全部用户"
                 />
-                <div className="min-w-0">
-                  <div className="truncate font-medium text-stone-900">{user.name}</div>
-                  <div className="truncate text-xs text-stone-500">{user.email}</div>
-                </div>
-                <Badge variant={user.status === "active" ? "success" : "secondary"}>
-                  {user.status === "active" ? "正常" : "禁用"}
-                </Badge>
-                <div className="font-semibold text-rose-600">{user.quota}</div>
-                <div className="text-stone-600">{user.image_count || 0} / {user.spent_quota || user.quota_used || 0}</div>
-                <div className="text-stone-500">{formatTime(user.last_login_at)}</div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Input
-                    type="number"
-                    value={quotaInputs[user.id] ?? String(user.quota)}
-                    onChange={(event) => setQuotaInputs((current) => ({ ...current, [user.id]: event.target.value }))}
-                    className="h-8 w-20 rounded-lg border-rose-100 bg-white px-2"
-                  />
-                  <Button variant="outline" size="sm" className="h-8 rounded-lg border-rose-100 bg-white" onClick={() => void handleSetQuota(user)}>
-                    改额度
-                  </Button>
-                  <Button variant="outline" size="sm" className="h-8 rounded-lg border-rose-100 bg-white" onClick={() => void handleToggleStatus(user)}>
-                    {user.status === "active" ? "禁用" : "启用"}
-                  </Button>
-                  <Button variant="ghost" size="icon" className="size-8 text-stone-500" onClick={() => void handleResetPassword(user)}>
-                    <Copy className="size-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-8 text-rose-500 hover:bg-rose-50"
-                    onClick={() => openDeleteUsers([user])}
-                    aria-label="删除用户"
-                    title="删除用户"
-                  >
-                    <Trash2 className="size-4" />
-                  </Button>
-                </div>
+                <span>用户</span>
+                <span>状态</span>
+                <span>额度</span>
+                <span>图片 / 消耗</span>
+                <span>最后登录</span>
+                <span>操作</span>
               </div>
-            ))
-          )}
+              {isLoading ? (
+                <div className="flex h-40 items-center justify-center">
+                  <LoaderCircle className="size-5 animate-spin text-primary" />
+                </div>
+              ) : items.length === 0 ? (
+                <div className="px-6 py-14 text-center text-sm text-muted-foreground">暂无用户</div>
+              ) : (
+                items.map((user) => (
+                  <div
+                    key={user.id}
+                    className="grid grid-cols-[44px_minmax(220px,1.4fr)_90px_90px_120px_160px_300px] items-center gap-3 border-b border-border/70 px-5 py-3.5 text-sm transition-colors last:border-0 hover:bg-secondary/35"
+                  >
+                    <Checkbox
+                      checked={selectedIds.includes(user.id)}
+                      onCheckedChange={(checked) => {
+                        setSelectedIds((current) =>
+                          checked
+                            ? Array.from(new Set([...current, user.id]))
+                            : current.filter((id) => id !== user.id),
+                        );
+                      }}
+                      aria-label={`选择用户 ${user.email}`}
+                    />
+                    <div className="min-w-0 pr-3">
+                      <div className="truncate font-medium text-foreground">{user.name}</div>
+                      <div className="truncate text-xs text-muted-foreground">{user.email}</div>
+                    </div>
+                    <div>
+                      <Badge variant={user.status === "active" ? "success" : "secondary"}>
+                        {user.status === "active" ? "正常" : "禁用"}
+                      </Badge>
+                    </div>
+                    <div className="font-semibold tabular-nums text-primary">{user.quota}</div>
+                    <div className="tabular-nums text-muted-foreground">
+                      {user.image_count || 0} / {user.spent_quota || user.quota_used || 0}
+                    </div>
+                    <div className="text-xs tabular-nums text-muted-foreground">{formatTime(user.last_login_at)}</div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Input
+                        aria-label={`调整 ${user.email} 额度`}
+                        type="number"
+                        value={quotaInputs[user.id] ?? String(user.quota)}
+                        onChange={(event) => setQuotaInputs((current) => ({ ...current, [user.id]: event.target.value }))}
+                        className="h-8 w-20 px-2 text-xs tabular-nums"
+                      />
+                      <Button variant="outline" size="sm" onClick={() => void handleSetQuota(user)}>
+                        改额度
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => void handleToggleStatus(user)}>
+                        {user.status === "active" ? "禁用" : "启用"}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8 text-muted-foreground hover:text-foreground"
+                        aria-label={`重置并复制 ${user.email} 密码`}
+                        title="重置密码并复制"
+                        onClick={() => void handleResetPassword(user)}
+                      >
+                        <Copy className="size-3.5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8 text-[#b42d19] hover:bg-[#feece8] hover:text-[#962212]"
+                        onClick={() => openDeleteUsers([user])}
+                        aria-label={`删除用户 ${user.email}`}
+                        title="删除用户"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
         </CardContent>
       </Card>
 
       <Dialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <DialogContent>
           <DialogHeader>
-            <div className="mb-1 flex size-10 items-center justify-center rounded-full bg-rose-50 text-rose-500">
-              <AlertTriangle className="size-5" />
+            <div className="mb-1 flex size-9 items-center justify-center rounded-lg bg-[#feece8] text-[#b42d19]">
+              <AlertTriangle className="size-4" />
             </div>
             <DialogTitle>{deleteCount === 1 ? "删除用户" : "批量删除用户"}</DialogTitle>
             <DialogDescription>{deleteDescription}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" className="rounded-xl border-stone-200 bg-white" onClick={() => setDeleteTarget(null)} disabled={isDeleting}>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)} disabled={isDeleting}>
               取消
             </Button>
-            <Button variant="destructive" className="rounded-xl" onClick={() => void handleDeleteUsers()} disabled={isDeleting}>
+            <Button variant="destructive" onClick={() => void handleDeleteUsers()} disabled={isDeleting}>
               {isDeleting ? <LoaderCircle className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
               删除
             </Button>
@@ -343,7 +366,7 @@ export default function UsersPage() {
   if (isCheckingAuth || !session || session.role !== "admin") {
     return (
       <div className="flex min-h-[40vh] items-center justify-center">
-        <LoaderCircle className="size-5 animate-spin text-rose-400" />
+        <LoaderCircle className="size-5 animate-spin text-primary" />
       </div>
     );
   }

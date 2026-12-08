@@ -47,31 +47,29 @@ export function ProxySettingsCard() {
   };
 
   return (
-    <Card className="rounded-lg border-white/80 bg-white/80 shadow-sm">
-      <CardContent className="space-y-6 p-6">
+    <Card>
+      <CardContent className="space-y-5 p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-stone-100">
-              <Link2 className="size-5 text-stone-600" />
-            </div>
+            <Link2 className="size-5 shrink-0 text-primary" />
             <div>
-              <h2 className="text-lg font-semibold tracking-tight">全局代理</h2>
-              <p className="text-sm text-stone-500">为系统中的出站请求配置统一代理，保存后会立即生效。</p>
+              <h2 className="text-base font-semibold tracking-tight text-foreground">全局代理</h2>
+              <p className="text-sm text-muted-foreground">为系统中的出站请求配置统一代理，保存后会立即生效。</p>
             </div>
           </div>
-          <Badge variant={proxy.trim() ? "success" : "secondary"} className="w-fit rounded-md px-2.5 py-1">
+          <Badge variant={proxy.trim() ? "success" : "secondary"} className="w-fit">
             {proxy.trim() ? "已配置" : "未配置"}
           </Badge>
         </div>
 
         {isLoadingConfig ? (
           <div className="flex items-center justify-center py-10">
-            <LoaderCircle className="size-5 animate-spin text-stone-400" />
+            <LoaderCircle className="size-5 animate-spin text-primary" />
           </div>
         ) : (
           <>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-stone-700">代理地址</label>
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-foreground">代理地址</label>
               <Input
                 value={proxy}
                 onChange={(event) => {
@@ -79,19 +77,18 @@ export function ProxySettingsCard() {
                   setTestResult(null);
                 }}
                 placeholder="http://user:pass@127.0.0.1:7890"
-                className="h-11 rounded-xl border-stone-200 bg-white"
               />
-              <p className="text-sm text-stone-500">
+              <p className="text-xs text-muted-foreground">
                 留空表示不使用代理。请按完整地址填写，例如 `http://127.0.0.1:7890`、`http://用户名:密码@127.0.0.1:7890` 或 `socks5://127.0.0.1:7890`。
               </p>
             </div>
 
             {testResult ? (
               <div
-                className={`rounded-xl border px-4 py-3 text-sm leading-6 ${
+                className={`rounded-lg border px-4 py-3 text-sm leading-6 tabular-nums ${
                   testResult.ok
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                    : "border-rose-200 bg-rose-50 text-rose-800"
+                    ? "border-emerald-200/80 bg-[#e8f6ee] text-[#0f6b43]"
+                    : "border-red-200/80 bg-[#feece8] text-[#b42d19]"
                 }`}
               >
                 {testResult.ok
@@ -103,7 +100,7 @@ export function ProxySettingsCard() {
             <div className="flex justify-end gap-2">
               <Button
                 variant="outline"
-                className="h-10 rounded-xl border-stone-200 bg-white px-5 text-stone-700"
+                className="h-10"
                 onClick={() => void handleTest()}
                 disabled={isTesting || isLoadingConfig}
               >
@@ -111,7 +108,7 @@ export function ProxySettingsCard() {
                 测试代理
               </Button>
               <Button
-                className="h-10 rounded-xl bg-stone-950 px-5 text-white hover:bg-stone-800"
+                className="h-10 px-5"
                 onClick={() => void saveConfig()}
                 disabled={isSavingConfig}
               >

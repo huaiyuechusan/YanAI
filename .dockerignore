@@ -23,4 +23,10 @@ web/out
 web/*.tsbuildinfo
 
 assets
+docs
+README.assets
+.impeccable
 README.md
+DESIGN.md
+PRODUCT.md
+Plan.md
