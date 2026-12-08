@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { SystemAnnouncementGate } from "@/components/system-announcement-modal";
 import { TopNav } from "@/components/top-nav";
 
 function normalizePathname(pathname: string | null) {
@@ -19,6 +20,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
       <TopNav />
+      <SystemAnnouncementGate />
       {isFullBleedStudio ? (
         <main className="min-h-0 flex-1 overflow-hidden">{children}</main>
       ) : isAuthRoute ? (

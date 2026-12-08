@@ -20,6 +20,9 @@ from utils.helper import ensure_ok, iter_sse_payloads, new_uuid
 from utils.log import logger
 from utils.pow import build_legacy_requirements_token, build_proof_token, parse_pow_resources
 from utils.turnstile import solve_turnstile_token
+from utils.url_security import validate_public_http_url
+
+MAX_INPUT_IMAGE_URL_BYTES = 20 * 1024 * 1024
 
 
 @dataclass
@@ -412,23 +415,11 @@ class OpenAIBackendAPI:
         return str(data.get("conduit_token") or ""), str(data.get("conversation_id") or "")
 
     def _decode_image_base64(self, image: str) -> bytes:
-        """把 base64 图片字符串或本地路径解码成二进制。"""
+        """把 base64 图片字符串或公网图片 URL 解码成二进制（禁止读取本地文件）。"""
         if self._is_http_url(image):
             return self._download_input_image_url(image)
         if self._is_file_url(image):
-            file_path = self._path_from_file_url(image)
-            if file_path.exists() and file_path.is_file():
-                return file_path.read_bytes()
-        if (
-                image
-                and len(image) < 512
-                and not image.startswith("data:")
-                and "\n" not in image
-                and "\r" not in image
-        ):
-            file_path = Path(os.path.expanduser(image))
-            if file_path.exists() and file_path.is_file():
-                return file_path.read_bytes()
+            raise ValueError("local file URLs are not allowed for input images")
         payload = image.split(",", 1)[1] if image.startswith("data:") and "," in image else image
         return base64.b64decode(payload)
 
@@ -450,13 +441,17 @@ class OpenAIBackendAPI:
         return Path(path)
 
     def _download_input_image_url(self, url: str) -> bytes:
+        validate_public_http_url(url, resolve_dns=True, field_name="image_url")
         response = requests.get(
             url,
             headers={"User-Agent": self.user_agent, "Accept": "image/*,*/*;q=0.8"},
-            timeout=120,
+            timeout=60,
+            allow_redirects=False,
             **proxy_settings.build_session_kwargs(impersonate=self.fp["impersonate"], verify=True),
         )
         ensure_ok(response, "input_image_url_download")
+        if len(response.content) > MAX_INPUT_IMAGE_URL_BYTES:
+            raise ValueError(f"input image exceeds maximum size ({MAX_INPUT_IMAGE_URL_BYTES} bytes)")
         return response.content
 
     def _upload_image(self, image: str, file_name: str = "image.png") -> Dict[str, Any]:
@@ -466,20 +461,6 @@ class OpenAIBackendAPI:
             url_name = Path(urlparse(image).path).name
             if url_name:
                 file_name = url_name
-        if self._is_file_url(image):
-            file_path = self._path_from_file_url(image)
-            if file_path.exists() and file_path.is_file():
-                file_name = file_path.name
-        if (
-                image
-                and len(image) < 512
-                and not image.startswith("data:")
-                and "\n" not in image
-                and "\r" not in image
-        ):
-            candidate_path = Path(os.path.expanduser(image))
-            if candidate_path.exists() and candidate_path.is_file():
-                file_name = candidate_path.name
         image = Image.open(BytesIO(data))
         width, height = image.size
         mime_type = Image.MIME.get(image.format, "image/png")

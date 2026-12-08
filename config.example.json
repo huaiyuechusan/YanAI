@@ -45,5 +45,8 @@
   "image_model_mappings": {
     "gpt-image-2": "gpt-5-5",
     "codex-gpt-image-2": "codex-gpt-image-2"
-  }
+  },
+  "system_announcement_enabled": false,
+  "system_announcement_title": "系统公告",
+  "system_announcement_content": ""
 }

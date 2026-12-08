@@ -73,6 +73,10 @@ function normalizeConfig(config: SettingsConfig): SettingsConfig {
     log_levels: Array.isArray(config.log_levels) ? config.log_levels : [],
     proxy: typeof config.proxy === "string" ? config.proxy : "",
     base_url: typeof config.base_url === "string" ? config.base_url : "",
+    system_announcement_enabled: Boolean(config.system_announcement_enabled),
+    system_announcement_title: typeof config.system_announcement_title === "string" ? config.system_announcement_title : "",
+    system_announcement_content: typeof config.system_announcement_content === "string" ? config.system_announcement_content : "",
+    system_announcement_updated_at: typeof config.system_announcement_updated_at === "string" ? config.system_announcement_updated_at : "",
     image_model_mappings: {
       ...DEFAULT_IMAGE_MODEL_MAPPINGS,
       ...imageModelMappings,
@@ -101,6 +105,7 @@ type SettingsStore = {
   config: SettingsConfig | null;
   isLoadingConfig: boolean;
   isSavingConfig: boolean;
+  isSavingAnnouncement: boolean;
 
   registerConfig: RegisterConfig | null;
   isLoadingRegister: boolean;
@@ -131,6 +136,11 @@ type SettingsStore = {
   initialize: () => Promise<void>;
   loadConfig: () => Promise<void>;
   saveConfig: () => Promise<void>;
+  saveAnnouncement: (payload: {
+    system_announcement_enabled: boolean;
+    system_announcement_title: string;
+    system_announcement_content: string;
+  }) => Promise<boolean>;
   setRefreshAccountIntervalMinute: (value: string) => void;
   setImageRetentionDays: (value: string) => void;
   setAutoRemoveInvalidAccounts: (value: boolean) => void;
@@ -183,6 +193,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   config: null,
   isLoadingConfig: true,
   isSavingConfig: false,
+  isSavingAnnouncement: false,
 
   registerConfig: null,
   isLoadingRegister: true,
@@ -278,6 +289,39 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       toast.error(error instanceof Error ? error.message : "保存系统配置失败");
     } finally {
       set({ isSavingConfig: false });
+    }
+  },
+
+  saveAnnouncement: async (payload) => {
+    set({ isSavingAnnouncement: true });
+    try {
+      const data = await updateSettingsConfig({
+        system_announcement_enabled: Boolean(payload.system_announcement_enabled),
+        system_announcement_title: String(payload.system_announcement_title || "").trim(),
+        system_announcement_content: String(payload.system_announcement_content || ""),
+      });
+      const normalized = normalizeConfig(data.config);
+      set((state) => ({
+        config: state.config
+          ? {
+              ...state.config,
+              system_announcement_enabled: normalized.system_announcement_enabled,
+              system_announcement_title: normalized.system_announcement_title,
+              system_announcement_content: normalized.system_announcement_content,
+              system_announcement_updated_at: normalized.system_announcement_updated_at,
+            }
+          : normalized,
+      }));
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("yanai:announcement-updated"));
+      }
+      toast.success(normalized.system_announcement_enabled ? "系统公告已保存并开启" : "系统公告已保存");
+      return true;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "保存系统公告失败");
+      return false;
+    } finally {
+      set({ isSavingAnnouncement: false });
     }
   },
 

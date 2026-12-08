@@ -17,6 +17,14 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import {
+  ALL_PROMPT_CATEGORY,
+  buildPromptCategoryGroups,
+  formatPromptCategoryLabel,
+  matchesPromptCategorySelection,
+  PromptCategoryFilter,
+  type PromptCategorySelection,
+} from "@/components/prompt-category-filter";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -87,7 +95,7 @@ function modeLabel(value?: string) {
 }
 
 function categoryLabel(item: PromptLibraryItem) {
-  return [item.category, item.sub_category].filter(Boolean).join(" / ") || "未分类";
+  return formatPromptCategoryLabel(item);
 }
 
 function promptStatus(item: PromptLibraryItem) {
@@ -188,7 +196,7 @@ function PromptManagerContent({ session }: { session: StoredAuthSession }) {
   const isAdmin = session.role === "admin";
   const [items, setItems] = useState<PromptLibraryItem[]>([]);
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("全部");
+  const [categorySelection, setCategorySelection] = useState<PromptCategorySelection>(ALL_PROMPT_CATEGORY);
   const [statusFilter, setStatusFilter] = useState("全部");
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -202,10 +210,24 @@ function PromptManagerContent({ session }: { session: StoredAuthSession }) {
   const [form, setForm] = useState<PromptFormState>(emptyForm);
   const uploadInputRef = useRef<HTMLInputElement>(null);
 
-  const categories = useMemo(() => {
-    const values = Array.from(new Set(items.map(categoryLabel))).sort((a, b) => a.localeCompare(b, "zh-CN"));
-    return ["全部", ...values];
-  }, [items]);
+  const categoryGroups = useMemo(() => buildPromptCategoryGroups(items), [items]);
+
+  const effectiveCategorySelection = useMemo<PromptCategorySelection>(() => {
+    if (!categorySelection.category) {
+      return ALL_PROMPT_CATEGORY;
+    }
+    const group = categoryGroups.find((entry) => entry.category === categorySelection.category);
+    if (!group) {
+      return ALL_PROMPT_CATEGORY;
+    }
+    if (
+      categorySelection.subCategory &&
+      !group.subCategories.some((sub) => sub.name === categorySelection.subCategory)
+    ) {
+      return { category: group.category, subCategory: null };
+    }
+    return categorySelection;
+  }, [categoryGroups, categorySelection]);
 
   const statusFilters = useMemo(() => {
     const values = Array.from(new Set(items.map((item) => statusLabel(promptStatus(item)))));
@@ -215,8 +237,7 @@ function PromptManagerContent({ session }: { session: StoredAuthSession }) {
   const filteredItems = useMemo(() => {
     const text = query.trim().toLowerCase();
     return items.filter((item) => {
-      const itemCategory = categoryLabel(item);
-      if (category !== "全部" && itemCategory !== category) {
+      if (!matchesPromptCategorySelection(item, effectiveCategorySelection)) {
         return false;
       }
       if (statusFilter !== "全部" && statusLabel(promptStatus(item)) !== statusFilter) {
@@ -229,7 +250,7 @@ function PromptManagerContent({ session }: { session: StoredAuthSession }) {
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(text));
     });
-  }, [category, items, query, statusFilter]);
+  }, [effectiveCategorySelection, items, query, statusFilter]);
 
   const loadPrompts = async () => {
     setIsLoading(true);
@@ -473,40 +494,40 @@ function PromptManagerContent({ session }: { session: StoredAuthSession }) {
           </div>
           <div className="text-sm tabular-nums text-muted-foreground">共 {items.length} 条，当前 {filteredItems.length} 条</div>
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {categories.map((item) => (
-            <button
-              key={item}
-              type="button"
-              onClick={() => setCategory(item)}
-              className={cn(
-                "h-8 cursor-pointer rounded-lg border px-3 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/35",
-                category === item
-                  ? "border-[var(--yan-ink)] bg-[var(--yan-ink)] text-white"
-                  : "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground",
-              )}
-            >
-              {item}
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {statusFilters.map((item) => (
-            <button
-              key={item}
-              type="button"
-              onClick={() => setStatusFilter(item)}
-              className={cn(
-                "h-8 cursor-pointer rounded-lg border px-3 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/35",
-                statusFilter === item
-                  ? "border-primary/30 bg-accent font-semibold text-accent-foreground"
-                  : "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground",
-              )}
-            >
-              {item}
-            </button>
-          ))}
-        </div>
+        <PromptCategoryFilter
+          groups={categoryGroups}
+          totalCount={items.length}
+          value={effectiveCategorySelection}
+          onChange={setCategorySelection}
+          rightSlot={
+            statusFilters.length > 1 ? (
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">状态</span>
+                <div role="group" aria-label="状态筛选" className="inline-flex flex-wrap items-center rounded-lg bg-secondary p-0.5">
+                  {statusFilters.map((item) => {
+                    const active = statusFilter === item;
+                    return (
+                      <button
+                        key={item}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setStatusFilter(item)}
+                        className={cn(
+                          "h-7 cursor-pointer rounded-md px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/35",
+                          active
+                            ? "bg-card font-semibold text-foreground shadow-xs"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {item}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null
+          }
+        />
       </div>
 
       {isLoading ? (

@@ -537,6 +537,6 @@ def record_image_result(
         else:
             storage.save_image_records([*created, *[record for record in records if isinstance(record, dict)]])
         pending_sync = [record for record in created if _clean(record.get("webdav_status")) != "synced"]
-        if pending_sync:
+        if pending_sync and not _clean(channel).startswith("个人渠道/"):
             _apply_webdav_sync_result(result, sync_created_records_to_webdav(identity, pending_sync))
     return created

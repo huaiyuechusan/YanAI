@@ -11,7 +11,6 @@
   <img src="https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2563eb" alt="Docker linux/amd64 & linux/arm64">
   <img src="https://img.shields.io/badge/OpenAI-Compatible-475569" alt="OpenAI API 兼容">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-475569" alt="MIT License"></a>
-  <a href="docs/feature-status.en.md">查看功能状态清单</a>
 </p>
 
 <p align="center">
@@ -21,6 +20,7 @@
   <a href="#部署与配置">部署与配置</a> ·
   <a href="#api-接口">API 接口</a> ·
   <a href="#开发进度">开发进度</a> ·
+  <a href="docs/feature-status.en.md">功能状态</a> ·
   <a href="#社区支持">社区支持</a> ·
   <a href="#致谢">致谢</a> ·
   <a href="#star-history">Star History</a>
@@ -44,31 +44,35 @@
 
 颜AI 是一个围绕 ChatGPT 图片生成与编辑能力封装的自托管创作平台，采用极简画廊式交互界面，集在线画图工作台、提示词库协作、账号池调度、第三方渠道路由、个人用户配额、模型计费配置与 WebDAV 归档于一体，并对外提供 OpenAI 兼容接口，可直接接入 New API、Cherry Studio 等客户端。
 
-- **画廊式在线创作**内置文生图、图生图与多参考图连续编辑，支持精选灵感预设、快捷提示词库、本地会话回看、高清灯箱预览与多张任务队列。
+- **画廊式在线创作**内置文生图、图生图与多参考图连续编辑，聚焦自然美颜精修、电影光影写真、暗光逆光修复与高清细节还原等精选模板，支持二级分类提示词库、本地会话回看、高清灯箱预览与多张任务队列。
 - **OpenAI 兼容与多渠道路由**支持图片生成、图片编辑、模型列表以及管理员可用的文本与多模态流式接口，可按模型、权重和优先级在内置账号池与外部兼容渠道之间自动路由。
-- **多用户配额与个人空间**支持邮箱注册验证与 Linux DO OAuth 登录、兑换码批量发放与领取、个人自定义生图渠道、个人提示词审核投稿以及「我的图片」批量打包下载与 WebDAV 同步。
-- **稳定并发与多存储后端**支持 `json`、`sqlite`、`postgres` 和 `git` 四种存储方式，内置请求级额度预扣、账号租约并发控制、`x-request-id` 全链路追踪以及完善的迁移审计脚本。
+- **多用户配额、公告与个人空间**支持邮箱注册验证与 Linux DO OAuth 登录、Markdown 进站系统公告弹窗、顶栏 GitHub 仓库徽章、兑换码批量发放与领取、个人自定义生图渠道、个人提示词审核投稿以及「我的图片」批量打包下载与 WebDAV 同步。
+- **并发调度、安全加固与多存储后端**支持 `json`、`sqlite`、`postgres` 和 `git` 四种存储方式，内置请求级额度防重放预扣、账号租约并发控制、SSRF 防护、登录/核销限流、安全响应头与 `x-request-id` 全链路追踪。
 
 ## 创作与管理
 
 ### 在线画图与提示词库
 
-- **画图工作台**支持文生图、图生图、粘贴或上传多张参考图、比例选择、纵向拉伸输入框与一键清空模板；支持 `n=1-4` 并按张数拆分任务队列，可从任意生成结果直接继续编辑。
-- **提示词协作与分享**内置眼镜搭配、发型报告、自然美颜、照片增强、暗光修复与高清细节修复等预设，同时收录丰富公共提示词模板；普通用户可维护个人提示词并提交审核，任意提示词或历史记录均可生成分享链接供他人一键导入。
-- **图片归档与 WebDAV**服务端自动缓存生成记录，支持按日期、用户与渠道筛选；管理员与普通用户均可配置各自 WebDAV 存储目录，启用后新图直传并优先返回远程/CDN 地址，历史图片也支持勾选定向同步。
+- **画图工作台**支持文生图、图生图、粘贴或上传多张参考图、比例选择、纵向拉伸输入框与一键清空模板；空态画廊内置自然美颜精修、写真随机风格、暗光逆光修复、照片质感优化、高清细节修复、发型美学与眼镜搭配等一键体验案例；支持 `n=1-4` 并按张数拆分任务队列，可从任意生成结果直接继续编辑。
+- **提示词二级分类与分享**提示词管理页与工作台提示词弹窗均采用「大类 + 二级标签」矩阵筛选（优先呈现生活、美颜、写真、修复与内置快捷分类）；普通用户可维护个人提示词并提交审核，任意提示词或历史记录均可生成分享链接供他人一键导入，上传参考图自动校验格式并拦截 SVG/伪装 HTML。
+- **图片归档与 WebDAV**服务端自动缓存生成记录，支持按日期、用户与渠道筛选；管理员与普通用户均可配置各自 WebDAV 存储目录（开启 SSRF 与重定向拦截），启用后新图直传并优先返回远程/CDN 地址，历史图片也支持勾选定向同步。
 
-### 号池调度、外部渠道与计费
+### 号池调度、公告运营与安全加固
 
 - **账号池与多源导入**自动定时刷新邮箱、订阅类型、可用额度与恢复时间，自动剔除失效 Token；支持本地 CPA JSON、远程 CPA 服务器、`sub2api` 服务器与 `access_token` 四种导入方式，并支持网页端配置全局 HTTP / HTTPS / SOCKS5 / SOCKS5H 代理。
 - **内置池与外部兼容渠道**支持在渠道管理中独立启停内置账号池或接入外部 OpenAI 图片兼容渠道，自动规范化根地址与 `/v1` 路径；内置真实生图测试，可按所选模型检测返回图片数量、上游报错与延迟。支持 Codex 独立画图逆向链路（`codex-gpt-image-2`，仅 `Plus` / `Team` / `Pro` 订阅可用）。
 - **模型目录与计费标准**可按渠道汇总模型并通过 `/v1/models` 同步列表，为每个模型单独配置按 Token（输入/输出单价、`model_ratio`、`completion_ratio`）或按次（`model_price`）计费，便于对接 New API。
-- **多用户与个人渠道**支持管理员创建/禁用用户、调整额度、重置密码与批量生成导出兑换码；普通用户配置有效个人生图渠道后，即使本地额度为 0 也可使用，个人渠道失败时不会回落消耗内置号池。
+- **系统公告与多用户运营**系统设置内置 Markdown 公告分栏编辑器（支持编辑/分栏/预览切换与弹窗预览），开启后向访客与已登录用户自动弹出，修改保存后自动重新提醒；支持管理员创建/禁用用户、调整额度、重置密码与批量生成导出兑换码；普通用户配置有效个人生图渠道后，即使本地额度为 0 也可使用，个人渠道失败时不会回落消耗内置号池。
 
 <details>
-<summary>查看多用户并发改造细节与实验性说明</summary>
+<summary>查看多用户并发与安全加固细节及实验性说明</summary>
 
 - **Repository 边界与自动建表**：数据库后端覆盖账号、密钥、用户、会话、兑换码、渠道、提示词库、图片记录、额度预留、系统配置、系统日志与审计日志；SQLite / PostgreSQL 启动时自动初始化业务表，PostgreSQL 在目标库不存在时会尝试通过维护库自动创建。
-- **请求级预扣与账号租约**：普通用户发起生图前按 `request_id` 预留额度，完成后按实际出图数确认，失败或超时由 `quota-reservation-watcher` 自动返还；账号池通过 `max_concurrency`、`inflight_count` 与租约字段防止并发抢占，PostgreSQL 下配合行级锁保证安全。
+- **请求级防重放预扣与账号租约**：普通用户发起生图前按 `request_id` 预留额度并拒绝重复 `x-request-id` 重放，完成后按实际出图数确认，失败或超时由 `quota-reservation-watcher` 自动返还；账号池通过 `max_concurrency`、`inflight_count` 与租约字段防止并发抢占，PostgreSQL 下配合行级锁保证安全。
+- **安全加固体系**：
+  - 统一管理员登录（保留管理员邮箱 + `auth-key` 校验）与登录失败锁定保护；邮箱验证码并发冷却防重发、兑换码核销限流、`/v1/images/edits` 上传体积限制。
+  - 个人生图渠道、用户 WebDAV 与远端参考图拉取均启用公网 URL/DNS SSRF 防护与超时上限收敛（个人渠道超时上限 60s 且与系统代理隔离）。
+  - 系统配置接口屏蔽 `DATABASE_URL`、`GIT_TOKEN` 等敏感配置回显并禁止通过前端接口写入；全局响应附加安全头，静态上传目录 `/images/` 与 `/prompt-assets/` 附加沙箱 CSP；Linux DO OAuth 强制校验 `state` Cookie 与回调基址。
 - **逐条记录与全链路追踪**：图片记录采用 UUID 逐条写入并支持分页检索；`x-request-id` / `request_id` 贯穿 API 调用、额度预留、账号租约、图片记录、系统日志与审计日志，可通过 `/api/storage/info` 查看存储状态。
 - **注意事项**：文本类兼容接口（`/v1/chat/completions`、`/v1/responses`、`/v1/messages`）主要面向管理员密钥与调试场景，个人用户仅开放图片相关能力；流式文本与图片输出仍建议谨慎测试，完整能力矩阵见 [功能状态清单](docs/feature-status.en.md)。
 
@@ -76,66 +80,70 @@
 
 ## 效果截图
 
-![颜AI 画图创作工作台，展示作品预览、历史会话抽屉与底部悬浮 Prompt 创作栏](docs/images/studio-workspace.jpg)
+![颜AI 画图创作工作台，展示人像精修作品对比、历史会话抽屉、顶栏 GitHub 徽章与底部悬浮创作栏](docs/images/studio-workspace.jpg)
 
-画图创作工作台采用美术馆极简白视觉设计，左侧可随时展开会话历史，底部悬浮创作栏集成参考图上传、比例选择、快捷预设与提示词库。
+画图创作工作台采用美术馆极简白视觉设计，左侧可随时展开会话历史，顶栏集成 GitHub Star 徽章与系统公告入口，底部悬浮创作栏集成参考图上传、比例选择、快捷预设与提示词库。
+
+![颜AI 人像精修灵感画廊，内置自然美颜、电影写真、逆光修复与造型美学精选模板](docs/images/studio-inspiration.jpg)
+
+空态灵感画廊内置自然美颜精修、电影光影写真、暗光逆光修复、照片质感优化、高清细节修复与发型/眼镜美学报告等精选案例，点击任意卡片即可一键填入提示词。
 
 ### 核心界面预览
 
 <table>
   <tr>
-    <th width="50%">登录与多方式认证</th>
-    <th width="50%">画图工作台 · 灵感画廊</th>
+    <th width="50%">双栏画廊式登录页</th>
+    <th width="50%">提示词库 · 二级分类筛选</th>
   </tr>
   <tr>
-    <td><a href="docs/images/login.jpg"><img src="docs/images/login.jpg" alt="双栏画廊式登录页，支持邮箱密码、Linux DO OAuth 与管理员密钥" width="100%"></a></td>
-    <td><a href="docs/images/studio-inspiration.jpg"><img src="docs/images/studio-inspiration.jpg" alt="画图工作台空态灵感展示，提供精选提示词卡片与底部悬浮输入框" width="100%"></a></td>
+    <td><a href="docs/images/login.jpg"><img src="docs/images/login.jpg" alt="双栏画廊式登录页，展示自然美颜与写真精选案例，统一支持邮箱密码、Linux DO OAuth 与系统公告入口" width="100%"></a></td>
+    <td><a href="docs/images/prompt-library.jpg"><img src="docs/images/prompt-library.jpg" alt="提示词管理页，支持大类与二级标签矩阵筛选、关键词搜索、分享导入与投稿审核" width="100%"></a></td>
   </tr>
   <tr>
-    <th>提示词库与审核</th>
+    <th>进站系统公告弹窗</th>
+    <th>系统设置 · Markdown 公告编辑</th>
+  </tr>
+  <tr>
+    <td><a href="docs/images/system-announcement.jpg"><img src="docs/images/system-announcement.jpg" alt="进站系统公告弹窗，支持安全 Markdown 渲染、版本更新自动重新提醒与不再弹出选项" width="100%"></a></td>
+    <td><a href="docs/images/system-settings.png"><img src="docs/images/system-settings.png" alt="系统设置页，顶部提供 Markdown 公告分栏编辑器与实时预览，下方集中配置全局参数与连接" width="100%"></a></td>
+  </tr>
+  <tr>
     <th>图片归档与 WebDAV</th>
-  </tr>
-  <tr>
-    <td><a href="docs/images/prompt-library.jpg"><img src="docs/images/prompt-library.jpg" alt="提示词管理页，支持分类筛选、关键词搜索、分享导入与投稿审核" width="100%"></a></td>
-    <td><a href="docs/images/image-archive.jpg"><img src="docs/images/image-archive.jpg" alt="图片归档页，按日期分组展示生成记录、渠道来源与 WebDAV 同步状态" width="100%"></a></td>
-  </tr>
-  <tr>
-    <th>号池管理</th>
     <th>渠道管理与生图测试</th>
   </tr>
   <tr>
-    <td><a href="docs/images/accounts-pool.png"><img src="docs/images/accounts-pool.png" alt="号池管理页，展示账号类型、状态、剩余额度、恢复时间与 RT 凭证" width="100%"></a></td>
+    <td><a href="docs/images/image-archive.jpg"><img src="docs/images/image-archive.jpg" alt="图片归档页，按日期分组展示生成记录、渠道来源与 WebDAV 同步状态" width="100%"></a></td>
     <td><a href="docs/images/channels-manager.png"><img src="docs/images/channels-manager.png" alt="渠道管理页，支持启停内置号池、配置外部 OpenAI 兼容渠道权重与生图测试" width="100%"></a></td>
   </tr>
 </table>
 
 <details>
-<summary>查看更多管理后台截图（模型计费、用户、兑换码、注册机、日志与设置）</summary>
+<summary>查看更多管理后台截图（号池、模型计费、用户、兑换码、注册机与系统日志）</summary>
 
 <table>
   <tr>
+    <th width="50%">号池管理</th>
     <th width="50%">模型管理与计费标准</th>
-    <th width="50%">用户管理</th>
   </tr>
   <tr>
+    <td><a href="docs/images/accounts-pool.png"><img src="docs/images/accounts-pool.png" alt="号池管理页，展示账号类型、状态、剩余额度、恢复时间与 RT 凭证" width="100%"></a></td>
     <td><a href="docs/images/models-pricing.png"><img src="docs/images/models-pricing.png" alt="模型管理页，汇总各渠道模型并配置按 Token 或按次计费标准" width="100%"></a></td>
-    <td><a href="docs/images/users-management.png"><img src="docs/images/users-management.png" alt="用户管理页，支持创建个人用户、调整配额、启停状态与重置密码" width="100%"></a></td>
   </tr>
   <tr>
+    <th>用户管理</th>
     <th>兑换码管理</th>
-    <th>ChatGPT 注册机</th>
   </tr>
   <tr>
+    <td><a href="docs/images/users-management.png"><img src="docs/images/users-management.png" alt="用户管理页，支持创建个人用户、调整配额、启停状态与重置密码" width="100%"></a></td>
     <td><a href="docs/images/redeem-codes.png"><img src="docs/images/redeem-codes.png" alt="兑换码管理页，支持批量生成、核销进度查看、启停与导出" width="100%"></a></td>
-    <td><a href="docs/images/register-console.png"><img src="docs/images/register-console.png" alt="注册机控制台，配置并发策略与临时邮箱 Provider 并通过 SSE 实时查看日志" width="100%"></a></td>
   </tr>
   <tr>
+    <th>ChatGPT 注册机</th>
     <th>系统日志与请求追踪</th>
-    <th>系统设置</th>
   </tr>
   <tr>
+    <td><a href="docs/images/register-console.png"><img src="docs/images/register-console.png" alt="注册机控制台，配置并发策略与临时邮箱 Provider 并通过 SSE 实时查看日志" width="100%"></a></td>
     <td><a href="docs/images/system-logs.png"><img src="docs/images/system-logs.png" alt="日志管理页，支持按类型、状态、用户与日期筛选调用日志、账号日志与审计日志" width="100%"></a></td>
-    <td><a href="docs/images/system-settings.png"><img src="docs/images/system-settings.png" alt="系统设置页，集中配置刷新间隔、全局代理、图片访问地址、注册策略与日志级别" width="100%"></a></td>
   </tr>
 </table>
 
@@ -154,7 +162,7 @@ cp config.example.json config.json
 mkdir -p data
 ```
 
-2. 编辑 `config.json`，将 `auth-key` 修改为你自己的长随机密钥（也可用环境变量 `CHATGPT2API_AUTH_KEY` 覆盖，请勿将真实密钥写入镜像或公开 compose 文件）。
+2. 编辑 `config.json`，将 `auth-key` 修改为你自己的长随机密钥（也可用环境变量 `CHATGPT2API_AUTH_KEY` 覆盖，请勿将真实密钥写入镜像或公开 compose 文件）。管理员在网页登录页使用管理员邮箱（默认 `admin@163.com`，可通过环境变量 `CHATGPT2API_ADMIN_EMAIL` 自定义）和 `auth-key` 登录；如经 Nginx 等反向代理暴露服务并需按真实客户端 IP 限流，可设置 `CHATGPT2API_TRUST_PROXY_HEADERS=true`。
 
 3. 启动容器（默认挂载 `./data:/app/data` 与 `./config.json:/app/config.json`）：
 
@@ -253,6 +261,13 @@ python scripts/audit_storage.py --data-dir .tmp/restore-check --fail-on-issues
 python scripts/migrate_storage.py --from json --to postgres --dry-run
 python scripts/migrate_storage.py --from json --to postgres --backup-dir data/backups/pre-postgres
 python scripts/migrate_storage.py --from json --to postgres --verify-only
+```
+
+已有 PostgreSQL 部署升级到安全加固版本时，可运行安全索引与数据同步脚本（自动补齐大小写无关邮箱/会话唯一索引、清理残留敏感系统配置项、收敛超长个人渠道超时并清理过期会话）：
+
+```bash
+python scripts/sync_postgres_security.py --dry-run
+python scripts/sync_postgres_security.py
 ```
 
 </details>
@@ -504,6 +519,10 @@ curl http://localhost:8000/v1/responses \
 - [x] 外部渠道 Base URL 自动兼容根地址与 `/v1` 地址，优化错误提示
 - [x] 全站界面升级为「美术馆极简白（Gallery Alabaster & Sumi Black）」视觉体系与全新品牌图标（详见 [设计规范](DESIGN.md)）
 - [x] 优化顶部导航与管理后台分组子导航，画图工作台升级为全宽画廊、可折叠历史会话抽屉与底部悬浮创作栏
+- [x] 登录页与画图灵感画廊升级为自然人像精修精选案例，并支持顶栏 GitHub 仓库 Star 徽章
+- [x] 新增 Markdown 进站系统公告（分栏编辑、实时预览、弹窗提醒与版本更新自动复弹）
+- [x] 提示词管理与工作台提示词弹窗升级为「大类 + 二级标签」矩阵分类筛选
+- [x] 全面安全加固：统一管理员邮箱密码登录与暴力破解锁定、SSRF 防护、额度预扣防重放、敏感配置隔离、安全响应头与静态资源沙箱 CSP 及 PostgreSQL 安全索引同步脚本
 - [ ] 接入支付功能
 
 </details>

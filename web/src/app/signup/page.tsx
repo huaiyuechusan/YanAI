@@ -7,12 +7,31 @@ import { LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { BrandLogo } from "@/components/brand-logo";
+import { PublicAnnouncementLinkButton } from "@/components/system-announcement-modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import webConfig from "@/constants/common-env";
 import { fetchRegisterOptions, registerPersonalUser, sendRegisterVerificationCode, type RegisterOptions } from "@/lib/api";
 import { useRedirectIfAuthenticated } from "@/lib/use-auth-guard";
 import { setStoredAuthSession } from "@/store/auth";
+
+const signupGalleryFrames = [
+  {
+    src: "/showcase/natural-beauty.jpg",
+    title: "自然美颜精修",
+    meta: "人像精修 · 图生图",
+  },
+  {
+    src: "/showcase/photo-portrait-v2.jpg",
+    title: "电影光影写真",
+    meta: "写真风格 · 图生图",
+  },
+  {
+    src: "/showcase/backlight-repair.jpg",
+    title: "暗光逆光修复",
+    meta: "逆光补光 · 图生图",
+  },
+];
 
 export default function SignupPage() {
   const router = useRouter();
@@ -91,17 +110,41 @@ export default function SignupPage() {
           <span className="font-mono text-xs tabular-nums text-muted-foreground">v{webConfig.appVersion}</span>
         </div>
 
-        <div className="my-auto max-w-lg space-y-4">
-          <h1 className="text-3xl font-semibold tracking-tight leading-tight text-foreground xl:text-4xl">
-            创建你的个人影像空间
-          </h1>
-          <p className="text-sm leading-6 text-muted-foreground">
-            注册完成后即可使用文生图、图生图、个人历史归档与私有提示词库，支持兑换码快速补充创作额度。
-          </p>
+        <div className="my-auto py-10 space-y-8">
+          <div className="max-w-lg space-y-3">
+            <h1 className="text-3xl font-semibold tracking-tight leading-tight text-foreground xl:text-4xl">
+              开启你的 AI 美颜与人像精修空间
+            </h1>
+            <p className="text-sm leading-6 text-muted-foreground">
+              注册完成后即可一键体验自然美颜精修、氛围感人像写真、逆光修复、造型美学报告与私人作品归档。
+            </p>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3.5">
+            {signupGalleryFrames.map((frame) => (
+              <figure
+                key={frame.title}
+                className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--yan-shadow-rest)]"
+              >
+                <div className="aspect-[4/5] w-full overflow-hidden bg-secondary">
+                  <img
+                    src={frame.src}
+                    alt={frame.title}
+                    className="h-full w-full object-cover"
+                    loading="lazy"
+                  />
+                </div>
+                <figcaption className="px-3 py-2.5">
+                  <div className="truncate text-xs font-medium text-foreground">{frame.title}</div>
+                  <div className="mt-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">{frame.meta}</div>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
         </div>
 
         <div className="border-t border-border/80 pt-5 text-xs text-muted-foreground">
-          自托管 AI 图片创作与多用户管理工作台
+          自然人像精修 · 胶片写真风格 · 暗光逆光修复 · 高清细节还原
         </div>
       </aside>
 
@@ -210,6 +253,7 @@ export default function SignupPage() {
                 去登录
               </Link>
             </div>
+            <PublicAnnouncementLinkButton />
           </form>
         </div>
       </div>

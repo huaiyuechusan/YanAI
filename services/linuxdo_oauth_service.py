@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import base64
+import hmac
+import os
+import re
 import secrets
 import time
 from threading import RLock
@@ -15,9 +18,22 @@ from services.config import config
 AUTHORIZE_ENDPOINT = "https://connect.linux.do/oauth2/authorize"
 TOKEN_ENDPOINT = "https://connect.linux.do/oauth2/token"
 USER_ENDPOINT = "https://connect.linux.do/api/user"
+OAUTH_STATE_COOKIE = "yanai_linuxdo_oauth_state"
 _STATE_TTL_SECONDS = 10 * 60
+_VALID_HOST_RE = re.compile(r"^[A-Za-z0-9.\-:\[\]]+$")
 _states: dict[str, float] = {}
 _lock = RLock()
+
+
+def _trust_proxy_headers() -> bool:
+    return os.getenv("CHATGPT2API_TRUST_PROXY_HEADERS", "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _sanitize_host(raw: object) -> str:
+    candidate = str(raw or "").split(",", 1)[0].strip()
+    if candidate and _VALID_HOST_RE.match(candidate):
+        return candidate
+    return ""
 
 
 def _proxy_kwargs() -> dict[str, object]:
@@ -28,8 +44,27 @@ def _proxy_kwargs() -> dict[str, object]:
 
 
 def request_base_url(request: Request) -> str:
-    proto = request.headers.get("x-forwarded-proto") or request.url.scheme
-    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+    configured = config.base_url
+    if configured:
+        return configured.rstrip("/")
+    trust_proxy = _trust_proxy_headers()
+    proto_raw = request.headers.get("x-forwarded-proto") if trust_proxy else ""
+    proto = str(proto_raw or request.url.scheme or "http").split(",", 1)[0].strip().lower()
+    if proto not in {"http", "https"}:
+        proto = "https" if request.url.scheme == "https" else "http"
+    host_candidates = (
+        (request.headers.get("x-forwarded-host"), request.headers.get("host"), request.url.netloc)
+        if trust_proxy
+        else (request.headers.get("host"), request.url.netloc)
+    )
+    host = ""
+    for candidate in host_candidates:
+        sanitized = _sanitize_host(candidate)
+        if sanitized:
+            host = sanitized
+            break
+    if not host:
+        host = request.url.netloc
     return f"{proto}://{host}".rstrip("/")
 
 
@@ -62,21 +97,27 @@ def _consume_state(state: str) -> None:
         raise ValueError("oauth state is invalid or expired")
 
 
-def authorization_url(request: Request) -> str:
+def start_authorization(request: Request) -> tuple[str, str]:
     if not config.linuxdo_oauth_enabled:
         raise ValueError("Linux DO OAuth is disabled")
     if not config.linuxdo_client_id or not config.linuxdo_client_secret:
         raise ValueError("Linux DO OAuth is not configured")
+    state = _create_state()
     query = urlencode(
         {
             "client_id": config.linuxdo_client_id,
             "redirect_uri": callback_url(request),
             "response_type": "code",
             "scope": "read",
-            "state": _create_state(),
+            "state": state,
         }
     )
-    return f"{AUTHORIZE_ENDPOINT}?{query}"
+    return f"{AUTHORIZE_ENDPOINT}?{query}", state
+
+
+def authorization_url(request: Request) -> str:
+    url, _ = start_authorization(request)
+    return url
 
 
 def _exchange_token(code: str, redirect_uri: str) -> str:
@@ -124,6 +165,9 @@ def _fetch_user(access_token: str) -> dict[str, object]:
 
 
 def authenticate_callback(request: Request, code: str, state: str) -> dict[str, object]:
+    cookie_state = str(request.cookies.get(OAUTH_STATE_COOKIE) or "").strip() if hasattr(request, "cookies") else ""
+    if not cookie_state or not state or not hmac.compare_digest(cookie_state, state):
+        raise ValueError("oauth state cookie mismatch")
     _consume_state(state)
     access_token = _exchange_token(code, callback_url(request))
     user = _fetch_user(access_token)

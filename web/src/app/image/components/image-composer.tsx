@@ -30,6 +30,14 @@ import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type RefObje
 import { toast } from "sonner";
 
 import { ImageLightbox } from "@/components/image-lightbox";
+import {
+  ALL_PROMPT_CATEGORY,
+  buildPromptCategoryGroups,
+  formatPromptCategoryLabel,
+  matchesPromptCategorySelection,
+  PromptCategoryFilter,
+  type PromptCategorySelection,
+} from "@/components/prompt-category-filter";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -85,6 +93,10 @@ const PHOTO_PORTRAIT_V1_PROMPT = `
 采用细腻皮肤真实质感风格，自然光半身人像摄影，柔和侧光勾勒轮廓，发丝与皮肤细节真实自然，胶片颗粒与柔和焦外虚化，保留人物原貌与比例。
 `.trim();
 
+const PHOTO_PORTRAIT_V2_PROMPT = `
+暗调情绪时尚人像写真风格。采用大光圈拍摄，背景虚化成柔和光斑，自然侧顶光柔和勾勒面部轮廓与发丝高光，保留真实皮肤纹理与细腻胶片颗粒，保留人物原貌与比例。
+`.trim();
+
 const CUTIE_3D_STYLE_PROMPT = `
 请将主体生成或重绘为极简 3D 插画风格：圆润柔和的几何轮廓、哑光陶瓷与木质低饱和材质、柔和顶侧漫反射光影、干净米白中性背景与柔和接触阴影。
 `.trim();
@@ -110,27 +122,8 @@ type ImagePromptPreset = {
 
 const promptPresetOptions: ImagePromptPreset[] = [
   {
-    id: "glasses",
-    title: "眼镜搭配分析",
-    description: "面部特征分析 + 眼镜搭配指南",
-    prompt: GLASSES_PROMPT,
-    mode: "edit",
-    imageCount: "1",
-    icon: Glasses,
-  },
-  {
-    id: "hairstyle",
-    title: "发型美学报告",
-    description: "AI 发型升级前后对比报告",
-    prompt: HAIRSTYLE_PROMPT,
-    mode: "edit",
-    imageSize: "4:3",
-    imageCount: "1",
-    icon: Scissors,
-  },
-  {
     id: "natural-beauty",
-    title: "自然人像精修",
+    title: "自然美颜精修",
     description: "保留本人五官 + 轻度肤质优化",
     prompt: NATURAL_BEAUTY_PROMPT,
     mode: "edit",
@@ -139,13 +132,69 @@ const promptPresetOptions: ImagePromptPreset[] = [
   },
   {
     id: "photo-portrait-v1",
-    title: "胶片感写真",
-    description: "真实质感自然光人像摄影",
+    title: "写真随机风格 V1",
+    description: "真实质感自然光人像写真",
     prompt: PHOTO_PORTRAIT_V1_PROMPT,
     mode: "edit",
     imageSize: "3:4",
     imageCount: "1",
     icon: Aperture,
+  },
+  {
+    id: "photo-portrait-v2",
+    title: "写真随机风格 V2",
+    description: "光影电影感商业人像写真",
+    prompt: PHOTO_PORTRAIT_V2_PROMPT,
+    mode: "edit",
+    imageSize: "3:4",
+    imageCount: "1",
+    icon: Clapperboard,
+  },
+  {
+    id: "photo-enhance",
+    title: "照片质感优化",
+    description: "曝光色彩 + 清晰度整体增强",
+    prompt: PHOTO_ENHANCE_PROMPT,
+    mode: "edit",
+    imageCount: "1",
+    icon: Camera,
+  },
+  {
+    id: "backlight-repair",
+    title: "暗光逆光修复",
+    description: "自然补光 + 高光阴影恢复",
+    prompt: BACKLIGHT_REPAIR_PROMPT,
+    mode: "edit",
+    imageCount: "1",
+    icon: SunMedium,
+  },
+  {
+    id: "detail-restore",
+    title: "高清细节修复",
+    description: "去糊去噪 + 保留真实纹理",
+    prompt: DETAIL_RESTORE_PROMPT,
+    mode: "edit",
+    imageCount: "1",
+    icon: WandSparkles,
+  },
+  {
+    id: "hairstyle",
+    title: "不知道适合什么发型？",
+    description: "AI 发型美学升级对比报告",
+    prompt: HAIRSTYLE_PROMPT,
+    mode: "edit",
+    imageSize: "4:3",
+    imageCount: "1",
+    icon: Scissors,
+  },
+  {
+    id: "glasses",
+    title: "不知道适合什么眼镜？",
+    description: "面部特征分析 + 眼镜搭配指南",
+    prompt: GLASSES_PROMPT,
+    mode: "edit",
+    imageCount: "1",
+    icon: Glasses,
   },
   {
     id: "cutie-3d-style",
@@ -176,33 +225,6 @@ const promptPresetOptions: ImagePromptPreset[] = [
     imageCount: "1",
     icon: NotebookPen,
   },
-  {
-    id: "photo-enhance",
-    title: "照片质感优化",
-    description: "曝光色彩 + 清晰度整体增强",
-    prompt: PHOTO_ENHANCE_PROMPT,
-    mode: "edit",
-    imageCount: "1",
-    icon: Camera,
-  },
-  {
-    id: "backlight-repair",
-    title: "暗光逆光修复",
-    description: "自然补光 + 高光阴影恢复",
-    prompt: BACKLIGHT_REPAIR_PROMPT,
-    mode: "edit",
-    imageCount: "1",
-    icon: SunMedium,
-  },
-  {
-    id: "detail-restore",
-    title: "高清细节修复",
-    description: "去糊去噪 + 保留真实纹理",
-    prompt: DETAIL_RESTORE_PROMPT,
-    mode: "edit",
-    imageCount: "1",
-    icon: WandSparkles,
-  },
 ];
 
 type PromptPickerItem = Omit<PromptLibraryItem, "id"> & { id?: string };
@@ -226,6 +248,7 @@ const defaultPromptIconById: Record<string, string> = {
   hairstyle: "scissors",
   "natural-beauty": "sparkles",
   "photo-portrait-v1": "aperture",
+  "photo-portrait-v2": "clapperboard",
   "cutie-3d-style": "box",
   "xiaohongshu-poster": "newspaper",
   "handwritten-notes": "notebook-pen",
@@ -284,7 +307,7 @@ function summarizeBananaPrompt(item: PromptPickerItem) {
 }
 
 function getPromptCategoryLabel(item: PromptPickerItem) {
-  return [item.category, item.sub_category].filter(Boolean).join(" / ") || "未分类";
+  return formatPromptCategoryLabel(item);
 }
 
 function getBananaPromptPreviewUrl(item: PromptPickerItem) {
@@ -478,7 +501,7 @@ export function ImageComposer({
   const [bananaPromptError, setBananaPromptError] = useState("");
   const [bananaPrompts, setBananaPrompts] = useState<PromptPickerItem[]>(defaultPromptItems);
   const [bananaPromptQuery, setBananaPromptQuery] = useState("");
-  const [bananaPromptCategory, setBananaPromptCategory] = useState("全部");
+  const [bananaPromptCategory, setBananaPromptCategory] = useState<PromptCategorySelection>(ALL_PROMPT_CATEGORY);
   const [bananaPromptRetryKey, setBananaPromptRetryKey] = useState(0);
 
   const lightboxImages = useMemo(
@@ -505,19 +528,32 @@ export function ImageComposer({
     [bananaPrompts, quickPromptItems],
   );
 
-  const bananaPromptCategories = useMemo(() => {
-    const categories = Array.from(new Set(morePromptItems.map(getPromptCategoryLabel))).sort((a, b) =>
-      a.localeCompare(b, "zh-CN"),
-    );
-    return ["全部", ...categories];
-  }, [morePromptItems]);
+  const bananaPromptCategoryGroups = useMemo(
+    () => buildPromptCategoryGroups(morePromptItems),
+    [morePromptItems],
+  );
+
+  const effectiveBananaPromptCategory = useMemo<PromptCategorySelection>(() => {
+    if (!bananaPromptCategory.category) {
+      return ALL_PROMPT_CATEGORY;
+    }
+    const group = bananaPromptCategoryGroups.find((entry) => entry.category === bananaPromptCategory.category);
+    if (!group) {
+      return ALL_PROMPT_CATEGORY;
+    }
+    if (
+      bananaPromptCategory.subCategory &&
+      !group.subCategories.some((sub) => sub.name === bananaPromptCategory.subCategory)
+    ) {
+      return { category: group.category, subCategory: null };
+    }
+    return bananaPromptCategory;
+  }, [bananaPromptCategory, bananaPromptCategoryGroups]);
 
   const filteredBananaPrompts = useMemo(() => {
     const query = bananaPromptQuery.trim().toLowerCase();
     return morePromptItems.filter((item) => {
-      const categoryLabel = getPromptCategoryLabel(item);
-      const matchesCategory = bananaPromptCategory === "全部" || categoryLabel === bananaPromptCategory;
-      if (!matchesCategory) {
+      if (!matchesPromptCategorySelection(item, effectiveBananaPromptCategory)) {
         return false;
       }
       if (!query) {
@@ -527,7 +563,7 @@ export function ImageComposer({
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(query));
     });
-  }, [bananaPromptCategory, bananaPromptQuery, morePromptItems]);
+  }, [bananaPromptQuery, effectiveBananaPromptCategory, morePromptItems]);
 
   const handleBananaPromptSelect = (item: PromptPickerItem) => {
     onModeChange(normalizePromptMode(item.mode));
@@ -979,33 +1015,28 @@ export function ImageComposer({
                 </a>
               </Button>
             </div>
-            <div className="mt-3 flex flex-col gap-3">
-              <div className="relative min-w-0 flex-1">
-                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={bananaPromptQuery}
-                  onChange={(event) => setBananaPromptQuery(event.target.value)}
-                  placeholder="搜索标题、作者、分类或提示词内容"
-                  className="h-9 pl-9 shadow-none"
-                />
+            <div className="mt-3 flex flex-col gap-2.5">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="relative min-w-0 flex-1">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={bananaPromptQuery}
+                    onChange={(event) => setBananaPromptQuery(event.target.value)}
+                    placeholder="搜索标题、作者、分类或提示词内容"
+                    className="h-9 pl-9 shadow-none"
+                  />
+                </div>
+                <div className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                  当前 {filteredBananaPrompts.length} / {morePromptItems.length} 条
+                </div>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {bananaPromptCategories.map((category) => (
-                  <button
-                    key={category}
-                    type="button"
-                    onClick={() => setBananaPromptCategory(category)}
-                    className={cn(
-                      "h-8 shrink-0 cursor-pointer rounded-full border px-3 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/35",
-                      category === bananaPromptCategory
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground",
-                    )}
-                  >
-                    {category}
-                  </button>
-                ))}
-              </div>
+              <PromptCategoryFilter
+                groups={bananaPromptCategoryGroups}
+                totalCount={morePromptItems.length}
+                value={effectiveBananaPromptCategory}
+                onChange={setBananaPromptCategory}
+                compact
+              />
             </div>
           </DialogHeader>
 

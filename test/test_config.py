@@ -142,6 +142,74 @@ class ConfigLoadingTests(unittest.TestCase):
             finally:
                 module.DATA_DIR = old_data_dir
 
+    def test_system_announcement_lifecycle_versioning_and_validation(self) -> None:
+        module = self.config_module
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            config_path = Path(tmp_dir) / "config.json"
+            config_path.write_text(json.dumps({"auth-key": "test-auth"}), encoding="utf-8")
+            store = module.ConfigStore(config_path)
+
+            # Default disabled state
+            self.assertFalse(store.system_announcement_enabled)
+            self.assertEqual(
+                store.get_public_announcement(),
+                {"enabled": False, "title": "", "content": "", "updated_at": "", "version": ""},
+            )
+
+            # Draft content while disabled must not leak through public payload
+            store.update(
+                {
+                    "system_announcement_enabled": False,
+                    "system_announcement_title": "未发布草稿",
+                    "system_announcement_content": "## 内部草稿",
+                }
+            )
+            self.assertEqual(
+                store.get_public_announcement(),
+                {"enabled": False, "title": "", "content": "", "updated_at": "", "version": ""},
+            )
+
+            # Enabling publishes announcement with version and fallback title when empty
+            store.update(
+                {
+                    "system_announcement_enabled": True,
+                    "system_announcement_title": "",
+                    "system_announcement_content": "**欢迎使用**\r\n\r\n- 支持 Markdown",
+                    "system_announcement_updated_at": "1999-01-01T00:00:00+00:00",
+                }
+            )
+            published = store.get_public_announcement()
+            self.assertTrue(published["enabled"])
+            self.assertEqual(published["title"], "系统公告")
+            self.assertEqual(published["content"], "**欢迎使用**\n\n- 支持 Markdown")
+            self.assertTrue(published["updated_at"])
+            self.assertNotEqual(published["updated_at"], "1999-01-01T00:00:00+00:00")
+            self.assertEqual(len(str(published["version"])), 16)
+
+            # Updating unrelated settings keeps announcement updated_at and version unchanged
+            store.update(
+                {
+                    "proxy": "http://127.0.0.1:7890",
+                    "system_announcement_enabled": True,
+                    "system_announcement_title": "",
+                    "system_announcement_content": "**欢迎使用**\n\n- 支持 Markdown",
+                }
+            )
+            unchanged = store.get_public_announcement()
+            self.assertEqual(unchanged["updated_at"], published["updated_at"])
+            self.assertEqual(unchanged["version"], published["version"])
+
+            # Updating announcement content generates a new version
+            store.update({"system_announcement_content": "## 更新内容\n\n维护已完成"})
+            updated_pub = store.get_public_announcement()
+            self.assertNotEqual(updated_pub["version"], published["version"])
+
+            # Validation limits
+            with self.assertRaisesRegex(ValueError, "system_announcement_title"):
+                store.update({"system_announcement_title": "a" * (module.MAX_SYSTEM_ANNOUNCEMENT_TITLE_LENGTH + 1)})
+            with self.assertRaisesRegex(ValueError, "system_announcement_content"):
+                store.update({"system_announcement_content": "b" * (module.MAX_SYSTEM_ANNOUNCEMENT_CONTENT_LENGTH + 1)})
+
 
 if __name__ == "__main__":
     unittest.main()

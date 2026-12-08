@@ -1,13 +1,24 @@
+from io import BytesIO
 import tempfile
 import unittest
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from PIL import Image
 
 import api.prompts as prompts_api
 from services.prompt_service import PromptLibraryService
 from services.storage.json_storage import JSONStorageBackend
+
+
+def _make_png_bytes() -> bytes:
+    buf = BytesIO()
+    Image.new("RGB", (1, 1), (255, 255, 255)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+VALID_PNG_BYTES = _make_png_bytes()
 
 
 class PromptApiTests(unittest.TestCase):
@@ -86,7 +97,7 @@ class PromptApiTests(unittest.TestCase):
                 app.include_router(prompts_api.create_router())
                 response = TestClient(app).post(
                     path,
-                    files={"file": ("sample.png", b"image-bytes", "image/png")},
+                    files={"file": ("sample.png", VALID_PNG_BYTES, "image/png")},
                 )
             finally:
                 prompts_api.prompt_library_service = original_service

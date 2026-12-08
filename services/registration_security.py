@@ -133,16 +133,30 @@ def _send_email(receiver: str, subject: str, html: str) -> None:
             client.close()
 
 
+def _prune_expired_codes_locked(now: float) -> None:
+    expired = [key for key, record in _codes.items() if record.expires_at < now]
+    for key in expired:
+        _codes.pop(key, None)
+
+
 def send_registration_verification_code(email: str) -> None:
     normalized = validate_registration_email(email)
     now = time.time()
-    with _lock:
-        record = _codes.get(normalized)
-        if record and now - record.sent_at < _SEND_COOLDOWN_SECONDS:
-            wait_seconds = int(_SEND_COOLDOWN_SECONDS - (now - record.sent_at))
-            raise ValueError(f"please wait {wait_seconds}s before requesting another code")
-
     code = f"{secrets.randbelow(1_000_000):06d}"
+    next_record = VerificationRecord(
+        code_hash=_code_hash(normalized, code),
+        expires_at=now + _CODE_TTL_SECONDS,
+        sent_at=now,
+    )
+    with _lock:
+        _prune_expired_codes_locked(now)
+        previous = _codes.get(normalized)
+        if previous and now - previous.sent_at < _SEND_COOLDOWN_SECONDS:
+            wait_seconds = max(1, int(_SEND_COOLDOWN_SECONDS - (now - previous.sent_at)))
+            raise ValueError(f"please wait {wait_seconds}s before requesting another code")
+        # Atomically claim cooldown slot before performing network I/O to prevent concurrent send races.
+        _codes[normalized] = next_record
+
     html = f"""
     <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.7;color:#1c1917">
       <h2 style="margin:0 0 12px">颜AI 邮箱验证码</h2>
@@ -151,14 +165,16 @@ def send_registration_verification_code(email: str) -> None:
       <p>验证码 10 分钟内有效。如果不是你本人操作，可以忽略这封邮件。</p>
     </div>
     """.strip()
-    _send_email(normalized, "颜AI 邮箱验证码", html)
-
-    with _lock:
-        _codes[normalized] = VerificationRecord(
-            code_hash=_code_hash(normalized, code),
-            expires_at=now + _CODE_TTL_SECONDS,
-            sent_at=now,
-        )
+    try:
+        _send_email(normalized, "颜AI 邮箱验证码", html)
+    except Exception:
+        with _lock:
+            if _codes.get(normalized) is next_record:
+                if previous is not None:
+                    _codes[normalized] = previous
+                else:
+                    _codes.pop(normalized, None)
+        raise
 
 
 def verify_registration_code(email: str, code: str) -> None:

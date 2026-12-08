@@ -1118,7 +1118,7 @@ class SQLAlchemyQuotaReservationRepository(QuotaReservationRepository):
                     self._expire_in_session(session)
                     existing = self._get_by_request_id(session, normalized_request_id)
                     if existing is not None:
-                        return self._to_item(existing)
+                        raise ValueError("quota reservation request id already exists")
 
                     user = session.execute(
                         select(UserRow).where(UserRow.user_id == normalized_user_id)
@@ -1171,12 +1171,8 @@ class SQLAlchemyQuotaReservationRepository(QuotaReservationRepository):
                     session.add(reservation)
                     session.flush()
                     return self._to_item(reservation)
-        except IntegrityError:
-            with self._session_factory() as session:
-                existing = self._get_by_request_id(session, normalized_request_id)
-                if existing is not None:
-                    return self._to_item(existing)
-            raise
+        except IntegrityError as exc:
+            raise ValueError("quota reservation request id already exists") from exc
 
     def confirm(self, request_id: str, *, amount: int | None = None) -> dict[str, Any] | None:
         normalized_request_id = _clean(request_id)

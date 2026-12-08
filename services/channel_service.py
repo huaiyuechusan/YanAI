@@ -18,6 +18,7 @@ from services.repositories.storage_adapter import RepositoryStorageAdapter
 from services.storage.base import StorageBackend
 from utils.helper import IMAGE_MODELS
 from utils.model_catalog import DEFAULT_INTERNAL_MODELS
+from utils.url_security import validate_public_http_url
 
 INTERNAL_POOL_ENABLED_KEY = "internal_pool_enabled"
 INTERNAL_POOL_TIMEOUT_KEY = "image_generation_poll_timeout_seconds"
@@ -25,6 +26,8 @@ INTERNAL_POOL_WEIGHT_KEY = "internal_pool_weight"
 INTERNAL_POOL_PRIORITY_KEY = "internal_pool_priority"
 PERSONAL_CHANNEL_ID_PREFIX = "personal_image_channel"
 DEFAULT_EXTERNAL_CHANNEL_TIMEOUT = 300
+MAX_PERSONAL_CHANNEL_TIMEOUT = 60
+MAX_EXTERNAL_IMAGES_PER_RESPONSE = 4
 DEFAULT_INTERNAL_POOL_TIMEOUT = 300
 DEFAULT_INTERNAL_POOL_WEIGHT = 1
 DEFAULT_INTERNAL_POOL_PRIORITY = -1000
@@ -156,9 +159,12 @@ def _friendly_channel_error(error: object) -> str:
 
 def _channel_timeout(channel: dict[str, object]) -> int:
     try:
-        return max(5, int(channel.get("timeout") or DEFAULT_EXTERNAL_CHANNEL_TIMEOUT))
+        value = max(5, int(channel.get("timeout") or DEFAULT_EXTERNAL_CHANNEL_TIMEOUT))
     except (TypeError, ValueError):
-        return DEFAULT_EXTERNAL_CHANNEL_TIMEOUT
+        value = DEFAULT_EXTERNAL_CHANNEL_TIMEOUT
+    if channel.get("_personal_channel"):
+        return min(MAX_PERSONAL_CHANNEL_TIMEOUT, value)
+    return value
 
 
 def _data_url_base64(value: object) -> str:
@@ -615,13 +621,18 @@ class ChannelService:
             return next((dict(item) for item in self._current_channels() if item.get("id") == channel_id), None)
 
     def _fetch_external_channel_models(self, channel: dict[str, object]) -> list[str]:
+        is_personal = bool(channel.get("_personal_channel"))
         url = self._openai_compatible_url(channel, "/v1/models")
+        if is_personal:
+            self._validate_personal_channel_url(channel, url)
+        request_kwargs = {"allow_redirects": False} if is_personal else {}
         response = self._session(channel).get(
             url,
             timeout=_channel_timeout(channel),
+            **request_kwargs,
         )
         if not response.ok:
-            detail = _response_preview(response)
+            detail = "" if is_personal else _response_preview(response)
             suffix = f"：{detail}" if detail else ""
             if int(response.status_code) in {404, 405}:
                 raise RuntimeError(
@@ -949,6 +960,7 @@ class ChannelService:
         return None
 
     def _call_generation(self, channel: dict[str, object], payload: dict[str, Any]) -> dict[str, Any]:
+        is_personal = bool(channel.get("_personal_channel"))
         prompt, size = _normalize_external_image_request(payload.get("prompt"), payload.get("size"))
         body = {
             key: value
@@ -961,14 +973,20 @@ class ChannelService:
             body["size"] = size
         if "model" not in body:
             body["model"] = (channel.get("models") or ["gpt-image-1"])[0]
+        url = self._openai_compatible_url(channel, "/v1/images/generations")
+        if is_personal:
+            self._validate_personal_channel_url(channel, url)
+        request_kwargs = {"allow_redirects": False} if is_personal else {}
         response = self._session(channel).post(
-            self._openai_compatible_url(channel, "/v1/images/generations"),
+            url,
             json=body,
             timeout=_channel_timeout(channel),
+            **request_kwargs,
         )
-        return self._normalize_response(response, payload)
+        return self._normalize_response(response, payload, is_personal_channel=is_personal)
 
     def _call_edit(self, channel: dict[str, object], payload: dict[str, Any]) -> dict[str, Any]:
+        is_personal = bool(channel.get("_personal_channel"))
         prompt, size = _normalize_external_image_request(payload.get("prompt"), payload.get("size"))
         form_data = {
             "prompt": prompt or "",
@@ -978,6 +996,9 @@ class ChannelService:
         }
         if size is not None:
             form_data["size"] = size
+        url = self._openai_compatible_url(channel, "/v1/images/edits")
+        if is_personal:
+            self._validate_personal_channel_url(channel, url)
         multipart = CurlMime()
         for key, value in form_data.items():
             if value is None:
@@ -993,23 +1014,44 @@ class ChannelService:
                 content_type=content_type or "image/png",
                 data=data,
             )
+        request_kwargs = {"allow_redirects": False} if is_personal else {}
         try:
             response = self._session(channel).post(
-                self._openai_compatible_url(channel, "/v1/images/edits"),
+                url,
                 multipart=multipart,
                 timeout=_channel_timeout(channel),
+                **request_kwargs,
             )
         finally:
             multipart.close()
-        return self._normalize_response(response, payload)
+        return self._normalize_response(response, payload, is_personal_channel=is_personal)
 
     def _session(self, channel: dict[str, object]) -> Session:
-        session = Session(**proxy_settings.build_session_kwargs(verify=True))
+        if channel.get("_personal_channel"):
+            session = Session(verify=True, trust_env=False)
+        else:
+            session = Session(**proxy_settings.build_session_kwargs(verify=True))
         session.headers.update({
             "Authorization": f"Bearer {_clean(channel.get('api_key'))}",
             "Accept": "application/json",
         })
         return session
+
+    @staticmethod
+    def _validate_personal_channel_url(channel: dict[str, object], url: str) -> None:
+        base_url = _clean(channel.get("base_url"))
+        validate_public_http_url(
+            base_url,
+            resolve_dns=True,
+            field_name="base_url",
+            forbid_query_or_fragment=True,
+        )
+        validate_public_http_url(
+            url,
+            resolve_dns=True,
+            field_name="url",
+            forbid_query_or_fragment=True,
+        )
 
     @staticmethod
     def _openai_compatible_url(channel: dict[str, object], path: str) -> str:
@@ -1022,8 +1064,15 @@ class ChannelService:
         return f"{base_url}{normalized_path}"
 
     @staticmethod
-    def _normalize_response(response, original_payload: dict[str, Any]) -> dict[str, Any]:
+    def _normalize_response(
+        response,
+        original_payload: dict[str, Any],
+        *,
+        is_personal_channel: bool = False,
+    ) -> dict[str, Any]:
         if not response.ok:
+            if is_personal_channel:
+                raise RuntimeError(f"HTTP {response.status_code}")
             raise RuntimeError(f"HTTP {response.status_code}: {response.text[:300]}")
         try:
             payload = response.json()
@@ -1038,9 +1087,15 @@ class ChannelService:
         data = payload.get("data")
         if not isinstance(data, list):
             raise RuntimeError("channel response missing data")
+        try:
+            requested_n = int(original_payload.get("n") or 1)
+        except (TypeError, ValueError):
+            requested_n = 1
+        max_items = max(1, min(MAX_EXTERNAL_IMAGES_PER_RESPONSE, requested_n))
+        bounded_data = data[:max_items]
         encoded_items: list[dict[str, Any]] = []
         url_items: list[dict[str, Any]] = []
-        for item in data:
+        for item in bounded_data:
             if not isinstance(item, dict):
                 continue
             b64_json = _clean(item.get("b64_json"))
@@ -1053,6 +1108,7 @@ class ChannelService:
         storage_identity = original_payload.get("_image_storage_identity")
         if not isinstance(storage_identity, dict):
             storage_identity = None
+        allow_admin_webdav = not is_personal_channel
         if encoded_items:
             from services.protocol.conversation import format_image_result
 
@@ -1062,6 +1118,7 @@ class ChannelService:
                 _clean(original_payload.get("response_format")) or "url",
                 _clean(original_payload.get("base_url")) or None,
                 storage_identity=storage_identity,
+                allow_admin_webdav=allow_admin_webdav,
             )
             if url_items:
                 normalized["data"].extend(url_items)
@@ -1071,7 +1128,7 @@ class ChannelService:
             # Some compatible servers return a raw base64 string in `data`.
             from services.protocol.conversation import format_image_result
 
-            for item in data:
+            for item in bounded_data:
                 if isinstance(item, str):
                     b64_json = _data_url_base64(item) or _clean(item)
                     converted = format_image_result(
@@ -1080,6 +1137,7 @@ class ChannelService:
                         _clean(original_payload.get("response_format")) or "url",
                         _clean(original_payload.get("base_url")) or None,
                         storage_identity=storage_identity,
+                        allow_admin_webdav=allow_admin_webdav,
                     )["data"]
                     normalized["data"].extend(converted)
         if not ChannelService._image_result_count(normalized):

@@ -5,6 +5,7 @@ import { LoaderCircle } from "lucide-react";
 
 import { useAuthGuard } from "@/lib/use-auth-guard";
 
+import { AnnouncementCard } from "./components/announcement-card";
 import { ConfigCard } from "./components/config-card";
 import { CPAPoolDialog } from "./components/cpa-pool-dialog";
 import { CPAPoolsCard } from "./components/cpa-pools-card";
@@ -53,6 +54,7 @@ function SettingsPageContent() {
       <SettingsDataController />
       <SettingsHeader />
       <section className="space-y-5">
+        <AnnouncementCard />
         <ConfigCard />
         <ImageWebDAVCard />
         <UserKeysCard />

@@ -8,10 +8,12 @@ from api.support import require_admin, require_identity, resolve_image_base_url
 from services.account_service import account_service
 from services.auth_service import auth_service
 from services.config import config
+from services.github_service import github_repo_service
 from services.image_service import delete_images, list_images
 from services.log_service import LOG_TYPE_AUDIT, audit_service, log_service
 from services.proxy_service import test_proxy
 from services.webdav_service import get_webdav_config, save_webdav_config, sync_images_to_webdav
+from utils.rate_limit import client_ip_from_request, enforce_not_locked, enforce_rate_limit, rate_limiter
 
 
 class SettingsUpdateRequest(BaseModel):
@@ -97,32 +99,70 @@ def create_router(app_version: str) -> APIRouter:
             "account_pool": pool,
         }
 
+    def public_health_payload() -> dict[str, str]:
+        storage = config.get_storage_backend()
+        backend_info = {}
+        try:
+            backend_info = storage.get_backend_info()
+        except Exception:
+            backend_info = {}
+        if str(backend_info.get("type") or "").lower() == "git":
+            return {"status": "healthy"}
+        try:
+            storage_health = storage.health_check()
+            healthy = storage_health.get("status") == "healthy"
+        except Exception:
+            healthy = False
+        return {"status": "healthy" if healthy else "unhealthy"}
+
     @router.post("/auth/login")
-    async def login(body: LoginRequest | None = None, authorization: str | None = Header(default=None)):
-        if body and body.email.strip():
-            try:
-                user, token = auth_service.login_user(email=body.email, password=body.password)
-            except ValueError as exc:
-                raise HTTPException(status_code=401, detail={"error": str(exc)}) from exc
-            return {
-                "ok": True,
-                "version": app_version,
-                "role": user.get("role"),
-                "subject_id": user.get("id"),
-                "name": user.get("name"),
-                "email": user.get("email"),
-                "quota": user.get("quota"),
-                "token": token,
-            }
-        identity = require_identity(authorization)
+    async def login(
+        request: Request,
+        body: LoginRequest | None = None,
+        authorization: str | None = Header(default=None),
+    ):
+        client_ip = client_ip_from_request(request)
+        enforce_rate_limit(
+            f"login:ip:{client_ip}",
+            limit=20,
+            window_seconds=60,
+            detail="too many login attempts, please try again later",
+        )
+        ip_fail_key = f"login-fail:ip:{client_ip}"
+        enforce_not_locked(
+            ip_fail_key,
+            limit=10,
+            window_seconds=300,
+            detail="too many failed login attempts, please try again later",
+        )
+
+        if not body or not body.email.strip() or not body.password:
+            raise HTTPException(status_code=400, detail={"error": "email and password are required"})
+
+        normalized_email = body.email.strip().lower()
+        email_fail_key = f"login-fail:account:{client_ip}:{normalized_email}"
+        enforce_not_locked(
+            email_fail_key,
+            limit=5,
+            window_seconds=300,
+            detail="too many failed login attempts, please try again later",
+        )
+        try:
+            user, token = auth_service.login_user(email=body.email, password=body.password)
+        except ValueError as exc:
+            rate_limiter.record(ip_fail_key, window_seconds=300)
+            rate_limiter.record(email_fail_key, window_seconds=300)
+            raise HTTPException(status_code=401, detail={"error": str(exc)}) from exc
+        rate_limiter.reset(email_fail_key)
         return {
             "ok": True,
             "version": app_version,
-            "role": identity.get("role"),
-            "subject_id": identity.get("id"),
-            "name": identity.get("name"),
-            "email": identity.get("email"),
-            "quota": identity.get("quota"),
+            "role": user.get("role"),
+            "subject_id": user.get("id"),
+            "name": user.get("name"),
+            "email": user.get("email"),
+            "quota": user.get("quota"),
+            "token": token,
         }
 
     @router.get("/version")
@@ -131,12 +171,20 @@ def create_router(app_version: str) -> APIRouter:
 
     @router.get("/health")
     async def health_check():
-        return health_payload()
+        return public_health_payload()
 
     @router.get("/api/health")
     async def api_health_check(authorization: str | None = Header(default=None)):
         require_admin(authorization)
         return health_payload()
+
+    @router.get("/api/announcement")
+    async def get_public_announcement():
+        return {"announcement": config.get_public_announcement()}
+
+    @router.get("/api/github/repo")
+    async def get_github_repo():
+        return await run_in_threadpool(github_repo_service.get_repo_info)
 
     @router.get("/api/settings")
     async def get_settings(authorization: str | None = Header(default=None)):
@@ -145,8 +193,35 @@ def create_router(app_version: str) -> APIRouter:
 
     @router.post("/api/settings")
     async def save_settings(body: SettingsUpdateRequest, authorization: str | None = Header(default=None)):
-        require_admin(authorization)
-        return {"config": config.update(body.model_dump(mode="python"))}
+        admin = require_admin(authorization)
+        payload = body.model_dump(mode="python")
+        before_announcement = (
+            config.system_announcement_enabled,
+            config.system_announcement_title,
+            config.system_announcement_content,
+        )
+        try:
+            updated = config.update(payload)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail={"error": str(exc)}) from exc
+        after_announcement = (
+            bool(updated.get("system_announcement_enabled")),
+            str(updated.get("system_announcement_title") or ""),
+            str(updated.get("system_announcement_content") or ""),
+        )
+        if after_announcement != before_announcement:
+            audit_service.add(
+                actor=admin,
+                action="system.announcement.update",
+                resource="system_announcement",
+                detail={
+                    "enabled": updated.get("system_announcement_enabled"),
+                    "title": updated.get("system_announcement_title"),
+                    "content_length": len(str(updated.get("system_announcement_content") or "")),
+                    "updated_at": updated.get("system_announcement_updated_at"),
+                },
+            )
+        return {"config": updated}
 
     @router.get("/api/images")
     async def get_images(

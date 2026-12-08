@@ -1,10 +1,22 @@
+from io import BytesIO
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
+from PIL import Image
+
 from services.prompt_service import PromptLibraryService
 from services.storage.json_storage import JSONStorageBackend
+
+
+def _make_png_bytes() -> bytes:
+    buf = BytesIO()
+    Image.new("RGB", (1, 1), (255, 255, 255)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+VALID_PNG_BYTES = _make_png_bytes()
 
 
 class PromptLibraryServiceTests(unittest.TestCase):
@@ -59,7 +71,7 @@ class PromptLibraryServiceTests(unittest.TestCase):
             self.assertEqual(updated["title"], "新版提示词")
             self.assertEqual(updated["reference_image_urls"], ["/a.png", "/b.png"])
 
-            asset_url = service.save_asset(b"image-bytes", filename="sample.png", content_type="image/png")
+            asset_url = service.save_asset(VALID_PNG_BYTES, filename="sample.png", content_type="image/png")
             self.assertTrue(asset_url.startswith("/prompt-assets/"))
             self.assertTrue(list((root / "assets").rglob("*.png")))
 

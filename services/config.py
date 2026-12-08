@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
 import sys
@@ -16,8 +17,92 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 DATA_DIR = BASE_DIR / "data"
 CONFIG_FILE = BASE_DIR / "config.json"
 VERSION_FILE = BASE_DIR / "VERSION"
-SYSTEM_SETTING_SECRET_KEYS = {"auth-key", "smtp_password", "linuxdo_client_secret", "image_webdav_config"}
+DEFAULT_ADMIN_EMAIL = "admin@163.com"
+DEFAULT_SYSTEM_ANNOUNCEMENT_TITLE = "系统公告"
+MAX_SYSTEM_ANNOUNCEMENT_TITLE_LENGTH = 120
+MAX_SYSTEM_ANNOUNCEMENT_CONTENT_LENGTH = 20000
+SYSTEM_SETTING_SECRET_KEYS = {
+    "auth-key",
+    "smtp_password",
+    "linuxdo_client_secret",
+    "image_webdav_config",
+    "database_url",
+    "git_token",
+    "storage_backend",
+    "git_repo_url",
+    "git_branch",
+    "git_file_path",
+    "git_auth_keys_file_path",
+    "git_users_file_path",
+    "git_sessions_file_path",
+    "git_redeem_codes_file_path",
+    "git_channels_file_path",
+    "git_prompt_library_file_path",
+    "git_image_records_file_path",
+}
 SYSTEM_SETTING_TRANSIENT_KEYS = {"smtp_password_set", "linuxdo_client_secret_set", "image_webdav_password_set"}
+ALLOWED_SETTINGS_UPDATE_KEYS = {
+    "proxy",
+    "base_url",
+    "allow_user_registration",
+    "new_user_initial_quota",
+    "email_verification_enabled",
+    "email_domain_whitelist_enabled",
+    "email_alias_restriction_enabled",
+    "email_domain_whitelist",
+    "smtp_host",
+    "smtp_port",
+    "smtp_username",
+    "smtp_password",
+    "smtp_from_email",
+    "smtp_use_ssl",
+    "smtp_use_starttls",
+    "smtp_force_auth_login",
+    "linuxdo_oauth_enabled",
+    "linuxdo_client_id",
+    "linuxdo_client_secret",
+    "linuxdo_minimum_trust_level",
+    "image_model_mappings",
+    "refresh_account_interval_minute",
+    "account_lease_ttl_seconds",
+    "image_generation_poll_timeout_seconds",
+    "image_retention_days",
+    "internal_pool_enabled",
+    "internal_pool_weight",
+    "internal_pool_priority",
+    "auto_remove_invalid_accounts",
+    "auto_remove_rate_limited_accounts",
+    "log_levels",
+    "model_pricing",
+    "system_announcement_enabled",
+    "system_announcement_title",
+    "system_announcement_content",
+}
+FORBIDDEN_SETTINGS_UPDATE_KEYS = {
+    "auth-key",
+    "database_url",
+    "git_token",
+    "storage_backend",
+    "image_webdav_config",
+    "git_repo_url",
+    "git_branch",
+    "git_file_path",
+    "git_auth_keys_file_path",
+    "git_users_file_path",
+    "git_sessions_file_path",
+    "git_redeem_codes_file_path",
+    "git_channels_file_path",
+    "git_prompt_library_file_path",
+    "git_image_records_file_path",
+}
+
+
+def _is_secret_or_infra_key(key: object) -> bool:
+    return str(key or "").strip().lower() in SYSTEM_SETTING_SECRET_KEYS
+
+
+def _is_transient_key(key: object) -> bool:
+    return str(key or "").strip().lower() in SYSTEM_SETTING_TRANSIENT_KEYS
 
 
 @dataclass(frozen=True)
@@ -155,7 +240,7 @@ class ConfigStore:
         try:
             existing = provider.system_config.list_settings()
             for key, value in self.data.items():
-                if key in SYSTEM_SETTING_SECRET_KEYS or key in SYSTEM_SETTING_TRANSIENT_KEYS:
+                if _is_secret_or_infra_key(key) or _is_transient_key(key):
                     continue
                 if key not in existing:
                     provider.system_config.set_setting(key, value)
@@ -169,7 +254,10 @@ class ConfigStore:
         if provider is None:
             return data
         try:
-            data.update(provider.system_config.list_settings())
+            for key, value in provider.system_config.list_settings().items():
+                if _is_secret_or_infra_key(key) or _is_transient_key(key):
+                    continue
+                data[key] = value
         except Exception:
             pass
         return data
@@ -180,6 +268,12 @@ class ConfigStore:
     @property
     def auth_key(self) -> str:
         return _normalize_auth_key(os.getenv("CHATGPT2API_AUTH_KEY") or self.data.get("auth-key"))
+
+    @property
+    def admin_email(self) -> str:
+        raw = os.getenv("CHATGPT2API_ADMIN_EMAIL") or DEFAULT_ADMIN_EMAIL
+        normalized = str(raw or "").strip().lower()
+        return normalized or DEFAULT_ADMIN_EMAIL
 
     @property
     def accounts_file(self) -> Path:
@@ -329,6 +423,43 @@ class ConfigStore:
             return 0
 
     @property
+    def system_announcement_enabled(self) -> bool:
+        return _bool(self._get_config_value("system_announcement_enabled"), False)
+
+    @property
+    def system_announcement_title(self) -> str:
+        return str(self._get_config_value("system_announcement_title") or "").strip()
+
+    @property
+    def system_announcement_content(self) -> str:
+        return str(self._get_config_value("system_announcement_content") or "").replace("\r\n", "\n")
+
+    @property
+    def system_announcement_updated_at(self) -> str:
+        return str(self._get_config_value("system_announcement_updated_at") or "").strip()
+
+    def get_public_announcement(self) -> dict[str, object]:
+        content = self.system_announcement_content.strip()
+        if not self.system_announcement_enabled or not content:
+            return {
+                "enabled": False,
+                "title": "",
+                "content": "",
+                "updated_at": "",
+                "version": "",
+            }
+        title = self.system_announcement_title or DEFAULT_SYSTEM_ANNOUNCEMENT_TITLE
+        updated_at = self.system_announcement_updated_at
+        version = hashlib.sha256(f"{title}\0{content}\0{updated_at}".encode("utf-8")).hexdigest()[:16]
+        return {
+            "enabled": True,
+            "title": title,
+            "content": content,
+            "updated_at": updated_at,
+            "version": version,
+        }
+
+    @property
     def images_dir(self) -> Path:
         path = DATA_DIR / "images"
         path.mkdir(parents=True, exist_ok=True)
@@ -450,28 +581,67 @@ class ConfigStore:
         data["linuxdo_minimum_trust_level"] = self.linuxdo_minimum_trust_level
         data["linuxdo_client_secret_set"] = bool(self.linuxdo_client_secret)
         data["image_model_mappings"] = self.image_model_mappings
-        data.pop("auth-key", None)
-        data.pop("smtp_password", None)
-        data.pop("linuxdo_client_secret", None)
-        data.pop("image_webdav_config", None)
+        data["system_announcement_enabled"] = self.system_announcement_enabled
+        data["system_announcement_title"] = self.system_announcement_title
+        data["system_announcement_content"] = self.system_announcement_content
+        data["system_announcement_updated_at"] = self.system_announcement_updated_at
+        for key in list(data.keys()):
+            if _is_secret_or_infra_key(key):
+                data.pop(key, None)
         return data
 
     def get_proxy_settings(self) -> str:
         return str(self._get_config_value("proxy") or "").strip()
 
     def update(self, data: dict[str, object]) -> dict[str, object]:
-        updates = dict(data or {})
-        for transient_key in ("smtp_password_set", "linuxdo_client_secret_set"):
-            updates.pop(transient_key, None)
+        raw_updates = dict(data or {})
+        updates: dict[str, object] = {}
+        for key, value in raw_updates.items():
+            lowered = str(key or "").strip().lower()
+            if _is_transient_key(key):
+                continue
+            if lowered in FORBIDDEN_SETTINGS_UPDATE_KEYS:
+                raise ValueError(f"setting '{key}' cannot be modified via settings API")
+            if key not in ALLOWED_SETTINGS_UPDATE_KEYS:
+                continue
+            updates[key] = value
         for secret_key in ("smtp_password", "linuxdo_client_secret"):
             if secret_key in updates and not str(updates.get(secret_key) or "").strip():
                 updates.pop(secret_key, None)
         if "email_domain_whitelist" in updates:
             updates["email_domain_whitelist"] = _clean_list(updates.get("email_domain_whitelist"))
+        prev_announcement_enabled = self.system_announcement_enabled
+        prev_announcement_title = self.system_announcement_title
+        prev_announcement_content = self.system_announcement_content
+        if "system_announcement_enabled" in updates:
+            updates["system_announcement_enabled"] = _bool(updates.get("system_announcement_enabled"), False)
+        if "system_announcement_title" in updates:
+            announcement_title = str(updates.get("system_announcement_title") or "").strip()
+            if len(announcement_title) > MAX_SYSTEM_ANNOUNCEMENT_TITLE_LENGTH:
+                raise ValueError(
+                    f"system_announcement_title cannot exceed {MAX_SYSTEM_ANNOUNCEMENT_TITLE_LENGTH} characters"
+                )
+            updates["system_announcement_title"] = announcement_title
+        if "system_announcement_content" in updates:
+            announcement_content = str(updates.get("system_announcement_content") or "").replace("\r\n", "\n")
+            if len(announcement_content) > MAX_SYSTEM_ANNOUNCEMENT_CONTENT_LENGTH:
+                raise ValueError(
+                    f"system_announcement_content cannot exceed {MAX_SYSTEM_ANNOUNCEMENT_CONTENT_LENGTH} characters"
+                )
+            updates["system_announcement_content"] = announcement_content
+        next_announcement_enabled = bool(updates.get("system_announcement_enabled", prev_announcement_enabled))
+        next_announcement_title = str(updates.get("system_announcement_title", prev_announcement_title))
+        next_announcement_content = str(updates.get("system_announcement_content", prev_announcement_content))
+        if (
+            next_announcement_title != prev_announcement_title
+            or next_announcement_content != prev_announcement_content
+            or (next_announcement_enabled and not prev_announcement_enabled)
+        ):
+            updates["system_announcement_updated_at"] = datetime.now(timezone.utc).isoformat()
         provider = self._provider_if_initialized()
         if provider is not None:
             for key, value in updates.items():
-                if key in SYSTEM_SETTING_SECRET_KEYS or key in SYSTEM_SETTING_TRANSIENT_KEYS:
+                if _is_secret_or_infra_key(key) or _is_transient_key(key):
                     continue
                 provider.system_config.set_setting(key, value)
         next_data = dict(self.data)

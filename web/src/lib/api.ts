@@ -105,7 +105,25 @@ export type SettingsConfig = {
   auto_remove_invalid_accounts?: boolean;
   auto_remove_rate_limited_accounts?: boolean;
   log_levels?: string[];
+  system_announcement_enabled?: boolean;
+  system_announcement_title?: string;
+  system_announcement_content?: string;
+  system_announcement_updated_at?: string;
   [key: string]: unknown;
+};
+
+export type PublicAnnouncement = {
+  enabled: boolean;
+  title: string;
+  content: string;
+  updated_at: string;
+  version: string;
+};
+
+export type GithubRepoInfo = {
+  repo: string;
+  url: string;
+  stars: number | null;
 };
 
 export type ManagedImage = {
@@ -517,19 +535,7 @@ export type RegisterConfig = {
   }>;
 };
 
-export async function login(input: string | { email: string; password: string }) {
-  if (typeof input === "string") {
-    const normalizedAuthKey = String(input || "").trim();
-    return httpRequest<LoginResponse>("/auth/login", {
-      method: "POST",
-      body: {},
-      headers: {
-        Authorization: `Bearer ${normalizedAuthKey}`,
-      },
-      redirectOnUnauthorized: false,
-    });
-  }
-
+export async function login(input: { email: string; password: string }) {
   return httpRequest<LoginResponse>("/auth/login", {
     method: "POST",
     body: input,
@@ -710,11 +716,23 @@ export async function editImage(files: File | File[], prompt: string, model?: Im
   }
 }
 
+export async function fetchPublicAnnouncement() {
+  return httpRequest<{ announcement: PublicAnnouncement }>("/api/announcement", {
+    redirectOnUnauthorized: false,
+  });
+}
+
+export async function fetchGithubRepoInfo() {
+  return httpRequest<GithubRepoInfo>("/api/github/repo", {
+    redirectOnUnauthorized: false,
+  });
+}
+
 export async function fetchSettingsConfig() {
   return httpRequest<{ config: SettingsConfig }>("/api/settings");
 }
 
-export async function updateSettingsConfig(settings: SettingsConfig) {
+export async function updateSettingsConfig(settings: Partial<SettingsConfig>) {
   return httpRequest<{ config: SettingsConfig }>("/api/settings", {
     method: "POST",
     body: settings,

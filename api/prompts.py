@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, File, Header, HTTPException, UploadFile
+from fastapi import APIRouter, File, Header, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field
 
 from api.support import require_admin, require_identity
-from services.prompt_service import prompt_library_service
+from services.prompt_service import MAX_PROMPT_ASSET_BYTES, prompt_library_service
+from utils.rate_limit import client_ip_from_request, enforce_rate_limit, read_upload_bytes_limited
 
 
 class PromptLibraryRequest(BaseModel):
@@ -166,11 +167,20 @@ def create_router() -> APIRouter:
 
     @router.post("/api/me/prompt-assets")
     async def user_upload_prompt_asset(
+            request: Request,
             file: UploadFile = File(...),
             authorization: str | None = Header(default=None),
     ):
-        require_identity(authorization)
-        data = await file.read()
+        identity = require_identity(authorization)
+        if identity.get("role") != "admin":
+            actor_key = str(identity.get("id") or client_ip_from_request(request))
+            enforce_rate_limit(
+                f"prompt-asset-upload:user:{actor_key}",
+                limit=20,
+                window_seconds=600,
+                detail="too many image uploads, please try again later",
+            )
+        data = await read_upload_bytes_limited(file, max_bytes=MAX_PROMPT_ASSET_BYTES)
         try:
             url = prompt_library_service.save_asset(
                 data,
@@ -190,7 +200,7 @@ def create_router() -> APIRouter:
             authorization: str | None = Header(default=None),
     ):
         require_admin(authorization)
-        data = await file.read()
+        data = await read_upload_bytes_limited(file, max_bytes=MAX_PROMPT_ASSET_BYTES)
         try:
             url = prompt_library_service.save_asset(
                 data,

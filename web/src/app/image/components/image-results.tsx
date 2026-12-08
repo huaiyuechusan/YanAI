@@ -53,48 +53,92 @@ type EmptyStatePromptSource = {
 
 const curationSources: EmptyStatePromptSource[] = [
   {
-    title: "中国神话角色Q版组合插画",
-    label: "国风插画",
-    tag: "文生图 · 4:3",
-    fallbackTitle: "中国神话角色 Q 版插画",
+    id: "natural-beauty",
+    label: "人像精修",
+    tag: "图生图",
+    fallbackTitle: "自然美颜精修",
     fallbackPrompt:
-      "国风 Q 版角色群像插画，细腻水彩与工笔线稿结合，柔和宣纸肌理，自然暖色光影，构图平衡富有叙事感。",
-    fallbackMode: "generate",
-    fallbackSize: "4:3",
-    fallbackPreview: "/banana-prompt-quicker/images/chinese_mythology_characters.jpg",
-  },
-  {
-    title: "生成商业促销海报",
-    label: "产品视觉",
-    tag: "文生图 · 4:3",
-    fallbackTitle: "暖秋精品咖啡商业海报",
-    fallbackPrompt:
-      "高端咖啡品牌商业静物摄影海报，柔和逆光拉丝热气，落叶与胡桃木桌面纹理，极简留白排版，杂志级广告质感。",
-    fallbackMode: "generate",
-    fallbackSize: "4:3",
-    fallbackPreview: "/banana-prompt-quicker/images/promo_poster.jpg",
-  },
-  {
-    title: "城市艺术海报",
-    label: "海报设计",
-    tag: "文生图 · 3:4",
-    fallbackTitle: "城市建筑艺术海报",
-    fallbackPrompt:
-      "现代美术馆展览风格城市建筑海报，柔和自然日照光影，利落几何构图与精致留白，温暖纸面质感。",
-    fallbackMode: "generate",
+      "请对上传的人像照片做自然、真实的轻度美颜精修：严格保留本人五官与真实皮肤纹理，轻微均匀肤色、淡化临时瑕疵与油光，提亮眼神并优化通透白平衡，拒绝网红脸与塑料磨皮。",
+    fallbackMode: "edit",
     fallbackSize: "3:4",
-    fallbackPreview: "/banana-prompt-quicker/images/city_art_poster.jpg",
+    fallbackPreview: "/showcase/natural-beauty.jpg",
   },
   {
-    title: "品牌微缩主题店",
-    label: "微缩场景",
-    tag: "文生图 · 1:1",
-    fallbackTitle: "极简微缩概念建筑",
+    id: "photo-portrait-v2",
+    label: "电影写真",
+    tag: "图生图",
+    fallbackTitle: "写真随机风格 V2",
     fallbackPrompt:
-      "等距视角极简微缩概念商店模型，哑光木质与陶瓷质感，柔和顶部漫反射光，浅米色干净背景与细微接触阴影。",
-    fallbackMode: "generate",
-    fallbackSize: "1:1",
-    fallbackPreview: "/banana-prompt-quicker/images/brand_miniature_store.jpg",
+      "暗调情绪时尚人像写真风格，自然光透过百叶窗在面颊投下柔和光影，大光圈虚化背景，细腻胶片颗粒与真实肤质纹理，保留人物原貌与比例。",
+    fallbackMode: "edit",
+    fallbackSize: "3:4",
+    fallbackPreview: "/showcase/photo-portrait-v2.jpg",
+  },
+  {
+    id: "backlight-repair",
+    label: "逆光补光",
+    tag: "图生图",
+    fallbackTitle: "暗光逆光修复",
+    fallbackPrompt:
+      "修复暗光、逆光或曝光不均的人像照片：自然提亮面部与主体暗部细节，压回过曝天空高光，平衡冷暖色温并降低暗部噪点，保持人物五官与现场氛围真实不变。",
+    fallbackMode: "edit",
+    fallbackSize: "4:3",
+    fallbackPreview: "/showcase/backlight-repair.jpg",
+  },
+  {
+    id: "photo-enhance",
+    label: "质感调色",
+    tag: "图生图",
+    fallbackTitle: "照片质感优化",
+    fallbackPrompt:
+      "对上传人像照片做专业摄影级后期优化：修正曝光与白平衡，增强微对比和材质纹理清晰度，恢复高光与阴影层次，呈现自然通透的相机直出质感。",
+    fallbackMode: "edit",
+    fallbackSize: "4:3",
+    fallbackPreview: "/showcase/photo-enhance.jpg",
+  },
+  {
+    id: "photo-portrait-v1",
+    label: "氛围写真",
+    tag: "图生图",
+    fallbackTitle: "写真随机风格 V1",
+    fallbackPrompt:
+      "细腻皮肤真实质感人像写真，自然柔和日光氛围，微风发丝与轻微胶片颗粒，清晰通透影调，保留人物原貌与比例。",
+    fallbackMode: "edit",
+    fallbackSize: "3:4",
+    fallbackPreview: "/showcase/photo-portrait-v1.jpg",
+  },
+  {
+    id: "detail-restore",
+    label: "高清还原",
+    tag: "图生图",
+    fallbackTitle: "高清细节修复",
+    fallbackPrompt:
+      "对上传人像照片做高清细节修复与轻度去模糊：恢复眼神高光、睫毛、发丝与真实皮肤纹理，去除压缩噪点与涂抹感，保持原人物特征不变。",
+    fallbackMode: "edit",
+    fallbackSize: "3:4",
+    fallbackPreview: "/showcase/detail-restore.jpg",
+  },
+  {
+    id: "hairstyle",
+    label: "发型美学",
+    tag: "图生图 · 4:3",
+    fallbackTitle: "不知道适合什么发型？",
+    fallbackPrompt:
+      "根据上传正面人像生成横向 4:3「AI 发型美学升级报告」：保留本人五官与穿搭不变，对比升级前后造型，给出 4 款适合发型推荐与避雷分析及日常打理指南。",
+    fallbackMode: "edit",
+    fallbackSize: "4:3",
+    fallbackPreview: "https://cdn3.ldstatic.com/optimized/4X/c/6/a/c6a8f3afa94dea0f901bffc283281933e1398dfc_2_999x750.jpeg",
+  },
+  {
+    id: "glasses",
+    label: "眼镜搭配",
+    tag: "图生图 · 3:4",
+    fallbackTitle: "不知道适合什么眼镜？",
+    fallbackPrompt:
+      "根据上传人像进行面部特征分析并生成极简杂志风「眼镜搭配指南」：100% 还原面部特征，分析脸型与比例并并排对比推荐款与避雷款试戴效果。",
+    fallbackMode: "edit",
+    fallbackSize: "3:4",
+    fallbackPreview: "https://cdn3.ldstatic.com/optimized/4X/f/d/3/fd350eb34e18b9bd60706b1820a89bf03730f824_2_600x750.jpeg",
   },
 ];
 
@@ -188,10 +232,10 @@ export function ImageResults({
       };
     });
 
-    // Supplement with up to 4 additional library items that have preview images for a fuller 2-row gallery wall
+    const usedKeys = new Set(resolvedCurated.map((item) => item.key));
     const usedPreviews = new Set(resolvedCurated.map((item) => item.preview));
     const extras = promptLibraryItems
-      .filter((item) => Boolean(item.preview) && item.id !== "glasses")
+      .filter((item) => Boolean(item.preview) && !usedKeys.has(item.id || item.title))
       .map((item) => {
         const preview = resolveApiAssetUrl(item.preview || "");
         const mode = normalizePromptMode(item.mode);
@@ -259,10 +303,10 @@ export function ImageResults({
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-              从下方描述画面，或点选作品灵感开始
+              上传照片开始美颜精修，或点选下方模板一键体验
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              支持文生图、图生图、直接粘贴参考图、多任务队列恢复与高清灯箱连续编辑
+              专注自然美颜精修、胶片写真风格化、暗光逆光修复与造型美学，支持直接粘贴参考图连续编辑
             </p>
           </div>
           <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">

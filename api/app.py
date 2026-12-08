@@ -16,10 +16,18 @@ from services.observability import normalize_request_id, request_id_context
 LONG_CACHE_PREFIXES = (
     "/_next/static/",
     "/banana-prompt-quicker/",
+    "/prompt-assets/",
+)
+PRIVATE_LONG_CACHE_PREFIXES = (
+    "/images/",
+)
+STATIC_ASSET_SANDBOX_PREFIXES = (
     "/images/",
     "/prompt-assets/",
 )
 LONG_CACHE_CONTROL = "public, max-age=31536000, immutable"
+PRIVATE_LONG_CACHE_CONTROL = "private, max-age=31536000, immutable"
+STATIC_ASSET_CSP = "default-src 'none'; img-src 'self' data: blob:; style-src 'none'; script-src 'none'; object-src 'none'; sandbox"
 
 
 def create_app() -> FastAPI:
@@ -53,7 +61,15 @@ def create_app() -> FastAPI:
             request.state.request_id = request_id
             response = await call_next(request)
             response.headers["x-request-id"] = request_id
-            if any(request.url.path.startswith(prefix) for prefix in LONG_CACHE_PREFIXES):
+            response.headers.setdefault("X-Content-Type-Options", "nosniff")
+            response.headers.setdefault("X-Frame-Options", "DENY")
+            response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+            path = request.url.path
+            if any(path.startswith(prefix) for prefix in STATIC_ASSET_SANDBOX_PREFIXES):
+                response.headers["Content-Security-Policy"] = STATIC_ASSET_CSP
+            if any(path.startswith(prefix) for prefix in PRIVATE_LONG_CACHE_PREFIXES):
+                response.headers.setdefault("Cache-Control", PRIVATE_LONG_CACHE_CONTROL)
+            elif any(path.startswith(prefix) for prefix in LONG_CACHE_PREFIXES):
                 response.headers.setdefault("Cache-Control", LONG_CACHE_CONTROL)
             return response
 

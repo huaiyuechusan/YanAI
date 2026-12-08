@@ -8,14 +8,21 @@ from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, unquote, urlparse
-from urllib.request import Request, build_opener
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from services.config import config
 from services.repositories.base import ImageRecordRepository, RepositoryProvider
 from utils.timezone import china_now_text
+from utils.url_security import validate_public_http_url
 
 ADMIN_CONFIG_KEY = "image_webdav_config"
 USER_CONFIG_KEY = "webdav_config"
+USER_WEBDAV_TIMEOUT_SECONDS = 15
+
+
+class _NoRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ValueError("webdav redirects are not allowed")
 
 
 def _clean(value: object) -> str:
@@ -129,8 +136,23 @@ def _save_user_config(user_id: str, updates: dict[str, object]) -> dict[str, obj
     for index, user in enumerate(users):
         if _clean(user.get("id")) != normalized_user_id:
             continue
+        merged = _merge_config(user.get(USER_CONFIG_KEY), updates)
+        if _clean(merged.get("url")):
+            validate_public_http_url(
+                _clean(merged.get("url")),
+                resolve_dns=False,
+                field_name="webdav url",
+                forbid_query_or_fragment=True,
+            )
+        if _clean(merged.get("public_url")):
+            validate_public_http_url(
+                _clean(merged.get("public_url")),
+                resolve_dns=False,
+                field_name="webdav public_url",
+                forbid_query_or_fragment=True,
+            )
         next_user = dict(user)
-        next_user[USER_CONFIG_KEY] = _merge_config(user.get(USER_CONFIG_KEY), updates)
+        next_user[USER_CONFIG_KEY] = merged
         users[index] = next_user
         _save_user(next_user, source, users)
         return _normalize_config(next_user[USER_CONFIG_KEY])
@@ -166,6 +188,13 @@ def _request(method: str, url: str, *, data: bytes | None = None, headers: dict[
         return int(getattr(response, "status", response.getcode()))
 
 
+def _request_public(method: str, url: str, *, data: bytes | None = None, headers: dict[str, str] | None = None, timeout: int = USER_WEBDAV_TIMEOUT_SECONDS) -> int:
+    validate_public_http_url(url, resolve_dns=True, field_name="webdav url", forbid_query_or_fragment=True)
+    request = Request(url, data=data, headers=headers or {}, method=method)
+    with build_opener(_NoRedirectHandler()).open(request, timeout=timeout) as response:
+        return int(getattr(response, "status", response.getcode()))
+
+
 def _split_remote_parts(value: str) -> list[str]:
     return [part for part in _normalize_path(value).split("/") if part]
 
@@ -181,7 +210,15 @@ def _remote_parts(remote_root: str, relative_path: Path) -> list[str]:
     return [*_split_remote_parts(remote_root), *[part for part in relative_path.as_posix().split("/") if part]]
 
 
-def _validate_base_url(base_url: str) -> None:
+def _validate_base_url(base_url: str, *, require_public_network: bool = False) -> None:
+    if require_public_network:
+        validate_public_http_url(
+            base_url,
+            resolve_dns=True,
+            field_name="webdav url",
+            forbid_query_or_fragment=True,
+        )
+        return
     parsed = urlparse(base_url)
     if parsed.scheme not in {"http", "https"} or not parsed.netloc:
         raise ValueError("webdav url is invalid")
@@ -199,13 +236,15 @@ def _ensure_remote_dirs(
     parts: list[str],
     headers: dict[str, str],
     timeout: int,
+    require_public_network: bool = False,
 ) -> None:
+    requester = _request_public if require_public_network else _request
     current_parts: list[str] = []
     for part in parts:
         current_parts.append(part)
         directory_url = _join_remote_url(base_url, current_parts)
         try:
-            _request("MKCOL", directory_url, headers=headers, timeout=timeout)
+            requester("MKCOL", directory_url, headers=headers, timeout=timeout)
         except HTTPError as exc:
             if exc.code in {200, 201, 204, 301, 302, 405}:
                 continue
@@ -314,14 +353,25 @@ def _mark_record_sync(
         record.pop("webdav_error", None)
 
 
-def _upload_file(webdav_config: dict[str, object], local_path: Path) -> str:
+def _upload_file(
+    webdav_config: dict[str, object],
+    local_path: Path,
+    *,
+    require_public_network: bool = False,
+) -> str:
     base_url = _clean(webdav_config.get("url")).rstrip("/")
     if not base_url:
         raise ValueError("webdav url is required")
-    _validate_base_url(base_url)
+    _validate_base_url(base_url, require_public_network=require_public_network)
 
     relative_path = _relative_image_path(local_path)
-    return _upload_bytes(webdav_config, relative_path, local_path.read_bytes(), mimetypes.guess_type(local_path.name)[0])
+    return _upload_bytes(
+        webdav_config,
+        relative_path,
+        local_path.read_bytes(),
+        mimetypes.guess_type(local_path.name)[0],
+        require_public_network=require_public_network,
+    )
 
 
 def _upload_bytes(
@@ -329,11 +379,13 @@ def _upload_bytes(
     relative_path: Path,
     image_data: bytes,
     content_type: str | None = None,
+    *,
+    require_public_network: bool = False,
 ) -> str:
     base_url = _clean(webdav_config.get("url")).rstrip("/")
     if not base_url:
         raise ValueError("webdav url is required")
-    _validate_base_url(base_url)
+    _validate_base_url(base_url, require_public_network=require_public_network)
 
     parts = _remote_parts(_clean(webdav_config.get("root_path")), relative_path)
     remote_url = _join_remote_url(base_url, parts)
@@ -341,14 +393,18 @@ def _upload_bytes(
     headers: dict[str, str] = {}
     if auth:
         headers["Authorization"] = auth
+    dir_timeout = USER_WEBDAV_TIMEOUT_SECONDS if require_public_network else 30
+    put_timeout = USER_WEBDAV_TIMEOUT_SECONDS if require_public_network else 60
     _ensure_remote_dirs(
         base_url=base_url,
         parts=parts[:-1],
         headers=headers,
-        timeout=30,
+        timeout=dir_timeout,
+        require_public_network=require_public_network,
     )
     put_headers = {**headers, "Content-Type": content_type or "application/octet-stream"}
-    status = _request("PUT", remote_url, data=image_data, headers=put_headers, timeout=60)
+    requester = _request_public if require_public_network else _request
+    status = requester("PUT", remote_url, data=image_data, headers=put_headers, timeout=put_timeout)
     if status not in {200, 201, 204}:
         raise RuntimeError(f"webdav put returned status {status}")
     return remote_url
@@ -399,6 +455,8 @@ def sync_images_to_webdav(
         raise ValueError("webdav is not enabled")
     if not _clean(webdav_config.get("url")):
         raise ValueError("webdav url is required")
+    require_public_network = scope == "user"
+    _validate_base_url(_clean(webdav_config.get("url")).rstrip("/"), require_public_network=require_public_network)
 
     normalized_filters = dict(filters or {})
     if scope == "user":
@@ -432,7 +490,7 @@ def sync_images_to_webdav(
             result["skipped"] = int(result["skipped"]) + 1
             continue
         try:
-            upload_url = _upload_file(webdav_config, local_path)
+            upload_url = _upload_file(webdav_config, local_path, require_public_network=require_public_network)
             remote_url = _public_file_url(webdav_config, local_path) or upload_url
             next_record = dict(record)
             _mark_record_sync(next_record, scope=scope, user_id=user_id, status="synced", remote_url=remote_url)
@@ -451,7 +509,12 @@ def sync_images_to_webdav(
                 })
         except (HTTPError, URLError, OSError, RuntimeError, ValueError) as exc:
             next_record = dict(record)
-            error = str(exc)
+            if require_public_network and isinstance(exc, HTTPError):
+                error = f"HTTP {exc.code}"
+            elif require_public_network and isinstance(exc, (URLError, OSError)):
+                error = "webdav connection failed"
+            else:
+                error = str(exc)
             _mark_record_sync(next_record, scope=scope, user_id=user_id, status="failed", error=error)
             records[index] = next_record
             changed.append(next_record)
@@ -485,6 +548,8 @@ def upload_generated_image_bytes(
         return None
     if not _clean(webdav_config.get("url")):
         raise ValueError("webdav url is required")
+    require_public_network = scope == "user"
+    _validate_base_url(_clean(webdav_config.get("url")).rstrip("/"), require_public_network=require_public_network)
 
     relative_path = _generated_image_relative_path(image_data)
     upload_url = _upload_bytes(webdav_config, relative_path, image_data, content_type)

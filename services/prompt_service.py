@@ -2,11 +2,14 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import hashlib
+from io import BytesIO
 import json
 from pathlib import Path
 from threading import RLock
 import uuid
 from typing import Any
+
+from PIL import Image, UnidentifiedImageError
 
 from services.config import config
 from services.repositories.base import RepositoryProvider
@@ -26,7 +29,6 @@ ALLOWED_IMAGE_EXTENSIONS = {
     ".jpeg",
     ".jpg",
     ".png",
-    ".svg",
     ".webp",
 }
 CONTENT_TYPE_EXTENSIONS = {
@@ -34,8 +36,13 @@ CONTENT_TYPE_EXTENSIONS = {
     "image/jpeg": ".jpg",
     "image/jpg": ".jpg",
     "image/png": ".png",
-    "image/svg+xml": ".svg",
     "image/webp": ".webp",
+}
+PIL_FORMAT_EXTENSIONS = {
+    "GIF": ".gif",
+    "JPEG": ".jpg",
+    "PNG": ".png",
+    "WEBP": ".webp",
 }
 MAX_PROMPT_ASSET_BYTES = 10 * 1024 * 1024
 PUBLIC_PROMPT_STATUS = "public"
@@ -371,13 +378,25 @@ class PromptLibraryService:
                 return index, current
         return None
 
+    @staticmethod
+    def _strip_private_owner_fields(item: dict[str, Any], identity: dict[str, object] | None = None) -> dict[str, Any]:
+        copied = dict(item)
+        if identity is not None and (_is_admin_identity(identity) or _is_owned_by(item, identity)):
+            return copied
+        copied.pop("owner_email", None)
+        return copied
+
     def list_prompts(self) -> list[dict[str, Any]]:
         with self._lock:
-            return [item for item in self._current_items() if _is_public_prompt(item)]
+            return [self._strip_private_owner_fields(item) for item in self._current_items() if _is_public_prompt(item)]
 
     def list_available_prompts(self, identity: dict[str, object] | None) -> list[dict[str, Any]]:
         with self._lock:
-            return [item for item in self._current_items() if _can_read_prompt(item, identity)]
+            return [
+                self._strip_private_owner_fields(item, identity)
+                for item in self._current_items()
+                if _can_read_prompt(item, identity)
+            ]
 
     def list_admin_prompts(self) -> list[dict[str, Any]]:
         with self._lock:
@@ -605,7 +624,7 @@ class PromptLibraryService:
         with self._lock:
             for item in self._current_items():
                 if _is_shared_prompt(item) and _clean(item.get("share_id")) == normalized_share_id:
-                    return dict(item)
+                    return self._strip_private_owner_fields(item)
         return None
 
     def import_shared_prompt(
@@ -645,16 +664,32 @@ class PromptLibraryService:
         if len(data) > MAX_PROMPT_ASSET_BYTES:
             raise ValueError("image file is too large")
         suffix = Path(filename or "").suffix.lower()
-        content_suffix = CONTENT_TYPE_EXTENSIONS.get(_clean(content_type).lower(), "")
-        if suffix not in ALLOWED_IMAGE_EXTENSIONS:
+        normalized_content_type = _clean(content_type).lower().split(";", 1)[0].strip()
+        if suffix == ".svg" or normalized_content_type == "image/svg+xml":
+            raise ValueError("unsupported image type: SVG uploads are not allowed")
+        content_suffix = CONTENT_TYPE_EXTENSIONS.get(normalized_content_type, "")
+        if suffix and suffix not in ALLOWED_IMAGE_EXTENSIONS:
+            suffix = content_suffix
+        elif not suffix:
             suffix = content_suffix
         if suffix not in ALLOWED_IMAGE_EXTENSIONS:
+            raise ValueError("unsupported image type")
+
+        try:
+            with Image.open(BytesIO(data)) as image:
+                detected_format = str(image.format or "").upper()
+                image.verify()
+        except (UnidentifiedImageError, OSError, ValueError, SyntaxError) as exc:
+            raise ValueError("invalid image file content") from exc
+
+        verified_suffix = PIL_FORMAT_EXTENSIONS.get(detected_format)
+        if not verified_suffix:
             raise ValueError("unsupported image type")
 
         day = datetime.now().strftime("%Y/%m/%d")
         target_dir = self.assets_dir / day
         target_dir.mkdir(parents=True, exist_ok=True)
-        target = target_dir / f"{uuid.uuid4().hex}{suffix}"
+        target = target_dir / f"{uuid.uuid4().hex}{verified_suffix}"
         target.write_bytes(data)
         return f"/prompt-assets/{day}/{target.name}"
 

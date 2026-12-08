@@ -13,6 +13,7 @@ import {
   Images,
   KeyRound,
   LogOut,
+  Megaphone,
   Menu,
   PenLine,
   Settings,
@@ -25,9 +26,11 @@ import {
 } from "lucide-react";
 
 import { BrandLogo } from "@/components/brand-logo";
+import { GithubRepoBadge } from "@/components/github-repo-badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import webConfig from "@/constants/common-env";
 import { cn } from "@/lib/utils";
+import { useAnnouncementStore } from "@/store/announcement";
 import { clearStoredAuthSession, getStoredAuthSession, type StoredAuthSession } from "@/store/auth";
 
 type NavItem = {
@@ -98,6 +101,9 @@ export function TopNav() {
   const [session, setSession] = useState<StoredAuthSession | null | undefined>(undefined);
   const [adminMenuOpen, setAdminMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const announcement = useAnnouncementStore((state) => state.announcement);
+  const hasUnreadAnnouncement = useAnnouncementStore((state) => state.hasUnread);
+  const openAnnouncementDialog = useAnnouncementStore((state) => state.openDialog);
 
   useEffect(() => {
     let active = true;
@@ -378,7 +384,7 @@ export function TopNav() {
             )}
           </nav>
 
-          {/* Right: Role, Version, Logout */}
+          {/* Right: Role, Version, GitHub, Announcement, Logout */}
           <div className="flex shrink-0 items-center justify-end gap-2">
             {!isAdmin && typeof session.quota === "number" ? (
               <span className="hidden items-center gap-1 rounded-full border border-border bg-background px-2.5 py-0.5 text-xs tabular-nums text-muted-foreground sm:inline-flex">
@@ -391,6 +397,24 @@ export function TopNav() {
             <span className="hidden font-mono text-[11px] tabular-nums text-muted-foreground lg:inline-block">
               v{webConfig.appVersion}
             </span>
+            <GithubRepoBadge />
+            {announcement && announcement.enabled && announcement.content.trim() ? (
+              <button
+                type="button"
+                className="relative inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/35 focus-visible:outline-none"
+                onClick={openAnnouncementDialog}
+                aria-label="查看系统公告"
+                title={announcement.title || "系统公告"}
+              >
+                <Megaphone className="size-4" />
+                {hasUnreadAnnouncement ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[#d9462f]"
+                  />
+                ) : null}
+              </button>
+            ) : null}
             <button
               type="button"
               className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/35 focus-visible:outline-none"

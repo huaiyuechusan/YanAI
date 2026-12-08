@@ -81,12 +81,19 @@ def save_image_bytes(image_data: bytes, base_url: str | None = None) -> str:
     return f"{(base_url or config.base_url)}/images/{relative_dir.as_posix()}/{filename}"
 
 
+MAX_STORED_IMAGE_BYTES = 20 * 1024 * 1024
+
+
 def store_image_bytes(
     image_data: bytes,
     base_url: str | None = None,
     storage_identity: dict[str, object] | None = None,
+    *,
+    allow_admin_webdav: bool = True,
 ) -> dict[str, Any]:
-    if isinstance(storage_identity, dict) and storage_identity:
+    if len(image_data) > MAX_STORED_IMAGE_BYTES:
+        raise ValueError(f"image payload exceeds maximum size ({MAX_STORED_IMAGE_BYTES} bytes)")
+    if allow_admin_webdav and isinstance(storage_identity, dict) and storage_identity:
         from services.webdav_service import upload_generated_image_bytes
 
         webdav_result = upload_generated_image_bytes(storage_identity, image_data)
@@ -257,6 +264,8 @@ def format_image_result(
     created: int | None = None,
     message: str = "",
     storage_identity: dict[str, object] | None = None,
+    *,
+    allow_admin_webdav: bool = True,
 ) -> dict[str, Any]:
     data: list[dict[str, Any]] = []
     for item in items:
@@ -265,11 +274,20 @@ def format_image_result(
         if not isinstance(image_data, bytes):
             if not b64_json:
                 continue
+            if len(b64_json) > (MAX_STORED_IMAGE_BYTES * 4 // 3 + 1024):
+                raise ValueError(f"encoded image payload exceeds maximum size ({MAX_STORED_IMAGE_BYTES} bytes)")
             image_data = base64.b64decode(b64_json)
         if not image_data:
             continue
+        if len(image_data) > MAX_STORED_IMAGE_BYTES:
+            raise ValueError(f"image payload exceeds maximum size ({MAX_STORED_IMAGE_BYTES} bytes)")
         revised_prompt = str(item.get("revised_prompt") or prompt).strip() or prompt
-        stored = store_image_bytes(image_data, base_url, storage_identity)
+        stored = store_image_bytes(
+            image_data,
+            base_url,
+            storage_identity,
+            allow_admin_webdav=allow_admin_webdav,
+        )
         if not str(stored.get("url") or "").strip():
             continue
         next_item = {

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import uuid
+
 from fastapi import APIRouter, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
@@ -20,6 +22,10 @@ from services.protocol import (
     openai_v1_response,
 )
 from utils.helper import sse_json_stream
+from utils.rate_limit import enforce_rate_limit, read_upload_bytes_limited
+
+MAX_EDIT_UPLOAD_FILES = 10
+MAX_EDIT_UPLOAD_BYTES = 20 * 1024 * 1024
 
 
 class ImageGenerationRequest(BaseModel):
@@ -71,14 +77,15 @@ def create_router() -> APIRouter:
             if isinstance(item, dict) and (item.get("b64_json") or item.get("url"))
         )
 
-    def reserve_image_quota(identity: dict[str, object], amount: int, request_id: str) -> str | None:
+    def reserve_image_quota(identity: dict[str, object], amount: int) -> str | None:
         if identity.get("role") != "user":
             return None
+        reservation_id = f"quota-{uuid.uuid4().hex}"
         try:
-            auth_service.reserve_quota(str(identity.get("id") or ""), amount, request_id)
+            auth_service.reserve_quota(str(identity.get("id") or ""), amount, reservation_id)
         except ValueError as exc:
             raise HTTPException(status_code=429, detail={"error": str(exc)}) from exc
-        return request_id
+        return reservation_id
 
     def attach_personal_image_channel(identity: dict[str, object], payload: dict[str, object], model: str | None) -> bool:
         if identity.get("role") != "user":
@@ -221,15 +228,22 @@ def create_router() -> APIRouter:
             authorization: str | None = Header(default=None),
     ):
         identity = require_identity(authorization)
-        if identity.get("role") == "user" and body.stream:
-            raise HTTPException(status_code=400, detail={"error": "stream is not supported for personal image tasks"})
+        if identity.get("role") == "user":
+            enforce_rate_limit(
+                f"ai-image:user:{identity.get('id')}",
+                limit=20,
+                window_seconds=60,
+                detail="too many image requests, please slow down",
+            )
+            if body.stream:
+                raise HTTPException(status_code=400, detail={"error": "stream is not supported for personal image tasks"})
         request_id = request_id_from_request(request)
         payload = body.model_dump(mode="python")
         payload["base_url"] = resolve_image_base_url(request)
         payload["request_id"] = request_id
         payload["_image_storage_identity"] = identity
         use_personal_quota_free = attach_personal_image_channel(identity, payload, body.model)
-        quota_request_id = None if use_personal_quota_free else reserve_image_quota(identity, int(body.n or 1), request_id)
+        quota_request_id = None if use_personal_quota_free else reserve_image_quota(identity, int(body.n or 1))
         call = LoggedCall(identity, "/v1/images/generations", body.model, "文生图", request_id=request_id)
         try:
             routed = await run_in_threadpool(channel_service.call_generation, payload)
@@ -298,16 +312,25 @@ def create_router() -> APIRouter:
             stream: bool | None = Form(default=None),
     ):
         identity = require_identity(authorization)
-        if identity.get("role") == "user" and stream:
-            raise HTTPException(status_code=400, detail={"error": "stream is not supported for personal image tasks"})
+        if identity.get("role") == "user":
+            enforce_rate_limit(
+                f"ai-image:user:{identity.get('id')}",
+                limit=20,
+                window_seconds=60,
+                detail="too many image requests, please slow down",
+            )
+            if stream:
+                raise HTTPException(status_code=400, detail={"error": "stream is not supported for personal image tasks"})
         if n < 1 or n > 4:
             raise HTTPException(status_code=400, detail={"error": "n must be between 1 and 4"})
         uploads = [*(image or []), *(image_list or [])]
         if not uploads:
             raise HTTPException(status_code=400, detail={"error": "image file is required"})
+        if len(uploads) > MAX_EDIT_UPLOAD_FILES:
+            raise HTTPException(status_code=400, detail={"error": f"at most {MAX_EDIT_UPLOAD_FILES} image files are allowed"})
         images: list[tuple[bytes, str, str]] = []
         for upload in uploads:
-            image_data = await upload.read()
+            image_data = await read_upload_bytes_limited(upload, max_bytes=MAX_EDIT_UPLOAD_BYTES)
             if not image_data:
                 raise HTTPException(status_code=400, detail={"error": "image file is empty"})
             images.append((image_data, upload.filename or "image.png", upload.content_type or "image/png"))
@@ -325,7 +348,7 @@ def create_router() -> APIRouter:
             "_image_storage_identity": identity,
         }
         use_personal_quota_free = attach_personal_image_channel(identity, payload, model)
-        quota_request_id = None if use_personal_quota_free else reserve_image_quota(identity, int(n or 1), request_id)
+        quota_request_id = None if use_personal_quota_free else reserve_image_quota(identity, int(n or 1))
         call = LoggedCall(identity, "/v1/images/edits", model, "图生图", request_id=request_id)
         try:
             routed = await run_in_threadpool(channel_service.call_edit, payload)

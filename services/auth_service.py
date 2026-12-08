@@ -13,14 +13,17 @@ from services.registration_security import validate_registration_email, verify_r
 from services.repositories.base import RepositoryProvider
 from services.repositories.storage_adapter import RepositoryStorageAdapter
 from services.storage.base import StorageBackend
+from utils.url_security import validate_public_http_url
 
 AuthRole = Literal["admin", "user"]
 
+ADMIN_USER_ID = "admin"
 _SESSION_DAYS = 30
 _PASSWORD_ITERATIONS = 210_000
 IMAGE_CHANNEL_CONFIG_KEY = "image_channel_config"
 DEFAULT_USER_IMAGE_CHANNEL_MODELS = ["gpt-image-2", "codex-gpt-image-2", "gpt-5-5"]
-DEFAULT_USER_IMAGE_CHANNEL_TIMEOUT = 300
+DEFAULT_USER_IMAGE_CHANNEL_TIMEOUT = 60
+MAX_USER_IMAGE_CHANNEL_TIMEOUT = 60
 
 
 def _now() -> datetime:
@@ -122,7 +125,13 @@ def _normalize_user_image_channel_config(
         api_key = _clean_text(current_config.get("api_key"))
 
     try:
-        timeout = max(5, int(pick("timeout", DEFAULT_USER_IMAGE_CHANNEL_TIMEOUT) or DEFAULT_USER_IMAGE_CHANNEL_TIMEOUT))
+        timeout = max(
+            5,
+            min(
+                MAX_USER_IMAGE_CHANNEL_TIMEOUT,
+                int(pick("timeout", DEFAULT_USER_IMAGE_CHANNEL_TIMEOUT) or DEFAULT_USER_IMAGE_CHANNEL_TIMEOUT),
+            ),
+        )
     except (TypeError, ValueError):
         timeout = DEFAULT_USER_IMAGE_CHANNEL_TIMEOUT
 
@@ -470,7 +479,27 @@ class AuthService:
             self._save_keys()
             return True
 
+    @staticmethod
+    def _admin_email() -> str:
+        return str(getattr(config, "admin_email", "admin@163.com") or "admin@163.com").strip().lower()
+
+    @classmethod
+    def _is_reserved_admin_email(cls, email: str) -> bool:
+        return cls._clean_email(email) == cls._admin_email()
+
+    @classmethod
+    def _admin_identity(cls) -> dict[str, object]:
+        return {
+            "id": ADMIN_USER_ID,
+            "email": cls._admin_email(),
+            "name": "管理员",
+            "role": "admin",
+            "status": "active",
+        }
+
     def email_exists(self, email: str) -> bool:
+        if self._is_reserved_admin_email(email):
+            return True
         with self._lock:
             return self._find_user_index_by_email(email) >= 0
 
@@ -510,6 +539,8 @@ class AuthService:
         normalized_email = self._clean_email(email)
         if "@" not in normalized_email:
             raise ValueError("email is invalid")
+        if role != "admin" and self._is_reserved_admin_email(normalized_email):
+            raise ValueError("email already exists")
         if len(str(password or "")) < 6:
             raise ValueError("password must be at least 6 characters")
         with self._lock:
@@ -539,14 +570,23 @@ class AuthService:
 
     def login_user(self, *, email: str, password: str) -> tuple[dict[str, object], str]:
         normalized_email = self._clean_email(email)
+        raw_password = str(password or "")
         with self._lock:
+            if self._is_reserved_admin_email(normalized_email):
+                expected_auth_key = str(getattr(config, "auth_key", "") or "").strip()
+                if not expected_auth_key or not hmac.compare_digest(raw_password.strip(), expected_auth_key):
+                    raise ValueError("email or password is invalid")
+                token = self._create_session_locked(ADMIN_USER_ID)
+                self._save_sessions()
+                return self._admin_identity(), token
+
             index = self._find_user_index_by_email(normalized_email)
             if index < 0:
                 raise ValueError("email or password is invalid")
             user = self._users[index]
             if user.get("status") != "active":
                 raise ValueError("user is disabled")
-            if not _verify_password(str(password or ""), self._clean(user.get("password_hash"))):
+            if not _verify_password(raw_password, self._clean(user.get("password_hash"))):
                 raise ValueError("email or password is invalid")
             next_user = dict(user)
             next_user["last_login_at"] = _now_iso()
@@ -608,17 +648,27 @@ class AuthService:
                 email = self._clean_email(updates.get("email"))
                 if "@" not in email:
                     raise ValueError("email is invalid")
+                if current.get("role") != "admin" and self._is_reserved_admin_email(email):
+                    raise ValueError("email already exists")
                 existing = self._find_user_index_by_email(email)
                 if existing >= 0 and existing != index:
                     raise ValueError("email already exists")
                 current["email"] = email
             if "name" in updates and updates.get("name") is not None:
                 current["name"] = self._clean(updates.get("name")) or current.get("name")
+            revoked_sessions = False
             if "status" in updates and updates.get("status") is not None:
                 status = self._clean(updates.get("status")).lower()
                 if status not in {"active", "disabled"}:
                     raise ValueError("status is invalid")
                 current["status"] = status
+                if status == "disabled":
+                    self._sessions = [
+                        session
+                        for session in self._sessions
+                        if self._clean(session.get("user_id")) != normalized_id
+                    ]
+                    revoked_sessions = True
             if "quota" in updates and updates.get("quota") is not None:
                 current["quota"] = max(0, int(updates.get("quota") or 0))
             if IMAGE_CHANNEL_CONFIG_KEY in updates and isinstance(updates.get(IMAGE_CHANNEL_CONFIG_KEY), dict):
@@ -633,6 +683,8 @@ class AuthService:
                 return None
             self._users[index] = user
             self._save_users()
+            if revoked_sessions:
+                self._save_sessions()
             return self._public_user(user)
 
     def get_user_image_channel_config(self, user_id: str, *, include_api_key: bool = False) -> dict[str, object]:
@@ -661,6 +713,13 @@ class AuthService:
                 self._users[index].get(IMAGE_CHANNEL_CONFIG_KEY),
                 include_api_key=True,
             )
+            if _clean_text(normalized.get("base_url")):
+                validate_public_http_url(
+                    _clean_text(normalized.get("base_url")),
+                    resolve_dns=False,
+                    field_name="base_url",
+                    forbid_query_or_fragment=True,
+                )
             if include_api_key:
                 return normalized
             return _normalize_user_image_channel_config(normalized, include_api_key=False)
@@ -676,8 +735,16 @@ class AuthService:
                 self._users[index].get(IMAGE_CHANNEL_CONFIG_KEY),
                 include_api_key=True,
             )
+            base_url = _clean_text(normalized.get("base_url"))
+            if base_url:
+                validate_public_http_url(
+                    base_url,
+                    resolve_dns=False,
+                    field_name="base_url",
+                    forbid_query_or_fragment=True,
+                )
             if _bool(normalized.get("enabled")):
-                if not _clean_text(normalized.get("base_url")):
+                if not base_url:
                     raise ValueError("base_url is required when personal image channel is enabled")
                 if not _clean_text(normalized.get("api_key")):
                     raise ValueError("api_key is required when personal image channel is enabled")
@@ -746,7 +813,13 @@ class AuthService:
             user["password_hash"] = _hash_password(next_password)
             user["updated_at"] = _now_iso()
             self._users[index] = user
+            self._sessions = [
+                session
+                for session in self._sessions
+                if self._clean(session.get("user_id")) != normalized_id
+            ]
             self._save_users()
+            self._save_sessions()
             return self._public_user(user), next_password
 
     def adjust_user_quota(self, user_id: str, amount: int, mode: str = "add") -> dict[str, object] | None:
@@ -882,7 +955,15 @@ class AuthService:
             self._expire_quota_reservations_locked()
             existing = self._quota_reservations.get(normalized_request_id)
             if existing is not None:
-                return dict(existing)
+                raise ValueError("quota reservation request id already exists")
+            if len(self._quota_reservations) > 2000:
+                finalized_keys = [
+                    key
+                    for key, item in self._quota_reservations.items()
+                    if item.get("status") != "reserved"
+                ]
+                for key in finalized_keys[: len(finalized_keys) // 2 or len(finalized_keys)]:
+                    self._quota_reservations.pop(key, None)
             user = dict(self._users[index])
             if int(user.get("quota") or 0) < normalized_amount:
                 raise ValueError("insufficient image quota")
@@ -1190,7 +1271,21 @@ class AuthService:
                     self._sessions.pop(index)
                     self._save_sessions()
                     return None
-                user_index = self._find_user_index_by_id(self._clean(session.get("user_id")))
+                session_user_id = self._clean(session.get("user_id"))
+                if session_user_id == ADMIN_USER_ID:
+                    next_session = dict(session)
+                    next_session["last_used_at"] = now.isoformat()
+                    self._sessions[index] = next_session
+                    session_id = self._clean(next_session.get("id"))
+                    last_flush_at = self._last_used_flush_at.get(session_id)
+                    if last_flush_at is None or (now - last_flush_at).total_seconds() >= 60:
+                        try:
+                            self._save_sessions()
+                            self._last_used_flush_at[session_id] = now
+                        except Exception:
+                            pass
+                    return self._admin_identity()
+                user_index = self._find_user_index_by_id(session_user_id)
                 if user_index < 0:
                     return None
                 user = self._users[user_index]

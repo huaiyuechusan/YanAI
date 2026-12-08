@@ -22,6 +22,7 @@ from services import linuxdo_oauth_service
 from services.registration_security import send_registration_verification_code, validate_registration_email
 from services.webdav_service import get_webdav_config, save_webdav_config, sync_images_to_webdav
 from utils.model_catalog import DEFAULT_INTERNAL_MODELS
+from utils.rate_limit import client_ip_from_request, enforce_rate_limit
 
 
 class RegisterRequest(BaseModel):
@@ -212,9 +213,22 @@ def create_router() -> APIRouter:
         }
 
     @router.post("/auth/register/email-code")
-    async def send_register_email_code(body: VerificationCodeRequest):
+    async def send_register_email_code(request: Request, body: VerificationCodeRequest):
         if not config.allow_user_registration:
             raise HTTPException(status_code=400, detail={"error": "registration is disabled"})
+        client_ip = client_ip_from_request(request)
+        enforce_rate_limit(
+            f"register-email-code:ip:{client_ip}",
+            limit=5,
+            window_seconds=600,
+            detail="too many verification code requests, please try again later",
+        )
+        enforce_rate_limit(
+            "register-email-code:global",
+            limit=60,
+            window_seconds=600,
+            detail="verification email service is busy, please try again later",
+        )
         try:
             email = validate_registration_email(body.email)
             if auth_service.email_exists(email):
@@ -228,7 +242,14 @@ def create_router() -> APIRouter:
         return {"ok": True, "required": config.email_verification_enabled}
 
     @router.post("/auth/register")
-    async def register(body: RegisterRequest):
+    async def register(request: Request, body: RegisterRequest):
+        client_ip = client_ip_from_request(request)
+        enforce_rate_limit(
+            f"register:ip:{client_ip}",
+            limit=5,
+            window_seconds=600,
+            detail="too many registration attempts, please try again later",
+        )
         try:
             user, token = auth_service.register_user(
                 email=body.email,
@@ -243,18 +264,31 @@ def create_router() -> APIRouter:
     @router.get("/auth/linuxdo/start")
     async def linuxdo_start(request: Request):
         try:
-            url = linuxdo_oauth_service.authorization_url(request)
+            url, state = linuxdo_oauth_service.start_authorization(request)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail={"error": str(exc)}) from exc
-        return RedirectResponse(url, status_code=303)
+        response = RedirectResponse(url, status_code=303)
+        is_https = linuxdo_oauth_service.request_base_url(request).startswith("https://")
+        response.set_cookie(
+            key=linuxdo_oauth_service.OAUTH_STATE_COOKIE,
+            value=state,
+            max_age=600,
+            httponly=True,
+            samesite="lax",
+            secure=is_https,
+            path="/oauth/linuxdo",
+        )
+        return response
 
     @router.get("/oauth/linuxdo")
     async def linuxdo_callback(request: Request, code: str = "", state: str = "", error: str = ""):
         def redirect_with(payload: dict[str, object]) -> RedirectResponse:
-            return RedirectResponse(
+            response = RedirectResponse(
                 f"{linuxdo_oauth_service.frontend_callback_url(request)}#{urlencode(payload)}",
                 status_code=303,
             )
+            response.delete_cookie(key=linuxdo_oauth_service.OAUTH_STATE_COOKIE, path="/oauth/linuxdo")
+            return response
 
         if error:
             return redirect_with({"error": error})
@@ -336,6 +370,7 @@ def create_router() -> APIRouter:
 
     @router.post("/api/me/image-channel/models/test")
     async def test_my_image_channel_models(
+            request: Request,
             body: UserImageChannelTestRequest | None = None,
             authorization: str | None = Header(default=None),
     ):
@@ -343,6 +378,12 @@ def create_router() -> APIRouter:
         if identity.get("role") != "user":
             raise HTTPException(status_code=403, detail={"error": "user permission required"})
         user_id = str(identity.get("id") or "")
+        enforce_rate_limit(
+            f"me-channel-test:user:{user_id}",
+            limit=10,
+            window_seconds=60,
+            detail="too many channel test requests, please try again later",
+        )
         updates = {} if body is None else body.model_dump(exclude={"test_models"}, mode="python")
         selected_models = [] if body is None else body.test_models
         try:
@@ -362,12 +403,26 @@ def create_router() -> APIRouter:
         return result
 
     @router.post("/api/me/redeem")
-    async def redeem(body: RedeemRequest, authorization: str | None = Header(default=None)):
+    async def redeem(request: Request, body: RedeemRequest, authorization: str | None = Header(default=None)):
         identity = require_identity(authorization)
         if identity.get("role") != "user":
             raise HTTPException(status_code=403, detail={"error": "user permission required"})
+        user_id = str(identity.get("id") or "")
+        client_ip = client_ip_from_request(request)
+        enforce_rate_limit(
+            f"redeem:user:{user_id}",
+            limit=10,
+            window_seconds=300,
+            detail="too many redeem attempts, please try again later",
+        )
+        enforce_rate_limit(
+            f"redeem:ip:{client_ip}",
+            limit=20,
+            window_seconds=300,
+            detail="too many redeem attempts, please try again later",
+        )
         try:
-            user, code = auth_service.redeem_code(str(identity.get("id") or ""), body.code)
+            user, code = auth_service.redeem_code(user_id, body.code)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail={"error": str(exc)}) from exc
         return {"user": user, "redeem_code": code}
@@ -461,10 +516,20 @@ def create_router() -> APIRouter:
         return {"webdav": webdav}
 
     @router.post("/api/me/images/webdav/sync")
-    async def sync_my_images_webdav(body: MyImagesWebDAVSyncRequest, authorization: str | None = Header(default=None)):
+    async def sync_my_images_webdav(
+            request: Request,
+            body: MyImagesWebDAVSyncRequest,
+            authorization: str | None = Header(default=None),
+    ):
         identity = require_identity(authorization)
         if identity.get("role") != "user":
             raise HTTPException(status_code=403, detail={"error": "user permission required"})
+        enforce_rate_limit(
+            f"me-webdav-sync:user:{identity.get('id')}",
+            limit=5,
+            window_seconds=300,
+            detail="too many WebDAV sync requests, please try again later",
+        )
         try:
             result = await run_in_threadpool(
                 sync_images_to_webdav,
