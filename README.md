@@ -266,8 +266,8 @@ python scripts/migrate_storage.py --from json --to postgres --verify-only
 已有 PostgreSQL 部署升级到安全加固版本时，可运行安全索引与数据同步脚本（自动补齐大小写无关邮箱/会话唯一索引、清理残留敏感系统配置项、收敛超长个人渠道超时并清理过期会话）：
 
 ```bash
-python scripts/sync_postgres_security.py --dry-run
-python scripts/sync_postgres_security.py
+python -m scripts.sync_postgres_security --dry-run
+python -m scripts.sync_postgres_security
 ```
 
 </details>
