@@ -26,6 +26,9 @@
   <a href="#star-history">Star History</a>
 </p>
 
+<details>
+<summary>⚠️ 免责声明与账号风险提示（使用前请点击展开阅读）</summary>
+
 > [!WARNING]
 > **免责声明**
 >
@@ -39,6 +42,8 @@
 
 > [!IMPORTANT]
 > 本项目基于对 ChatGPT 官网相关能力的逆向研究实现，存在账号受限、临时封禁或永久封禁的风险。请勿使用你自己的重要账号、常用账号或高价值账号进行测试。
+
+</details>
 
 ## 项目介绍
 
