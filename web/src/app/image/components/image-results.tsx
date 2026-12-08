@@ -357,7 +357,7 @@ export function ImageResults({
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1380px] space-y-8">
+    <div className="mx-auto w-full max-w-[940px] space-y-8">
       {selectedConversation.turns.map((turn, turnIndex) => {
         const referenceLightboxImages = turn.referenceImages.map((image, index) => ({
           id: `${turn.id}-reference-${index}`,
@@ -388,16 +388,16 @@ export function ImageResults({
 
         const gridColsClass =
           turn.images.length === 1
-            ? "grid-cols-1 max-w-[720px]"
-            : turn.images.length === 2
-              ? "grid-cols-1 md:grid-cols-2"
+            ? cn("mx-auto w-full grid-cols-1", getSingleImageMaxWidthClass(turn.size))
+            : turn.images.length === 2 || turn.images.length === 4
+              ? "grid-cols-1 sm:grid-cols-2"
               : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3";
 
         return (
           <section key={turn.id} className="space-y-4">
             {/* Editorial Prompt Caption Bar */}
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/85 pb-3.5">
-              <div className="min-w-0 flex-1 space-y-2">
+            <div className="space-y-2.5 border-b border-border/85 pb-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="font-mono text-[11px] font-semibold tabular-nums text-muted-foreground">
                     #{String(turnIndex + 1).padStart(2, "0")}
@@ -406,6 +406,11 @@ export function ImageResults({
                     {turn.mode === "edit" ? "图生图" : "文生图"}
                   </Badge>
                   <Badge variant={statusVariant}>{getTurnStatusLabel(turn.status)}</Badge>
+                  {turn.model ? (
+                    <span className="rounded-md bg-secondary px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                      {turn.model}
+                    </span>
+                  ) : null}
                   {turn.size ? (
                     <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{turn.size}</span>
                   ) : null}
@@ -413,29 +418,30 @@ export function ImageResults({
                     {turn.count} 张 · {formatConversationTime(turn.createdAt)}
                   </span>
                 </div>
-                <p className="max-w-4xl text-sm leading-6 text-foreground">{turn.prompt}</p>
+
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void copyTurnPrompt(turn.prompt)}
+                  >
+                    <Copy className="size-3.5" />
+                    复制
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void shareTurnPrompt(turn)}
+                  >
+                    <Share2 className="size-3.5" />
+                    分享
+                  </Button>
+                </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-1.5">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void copyTurnPrompt(turn.prompt)}
-                >
-                  <Copy className="size-3.5" />
-                  复制
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void shareTurnPrompt(turn)}
-                >
-                  <Share2 className="size-3.5" />
-                  分享
-                </Button>
-              </div>
+              <p className="w-full whitespace-pre-wrap break-words text-sm leading-6 text-foreground">{turn.prompt}</p>
             </div>
 
             {turn.referenceImages.length > 0 ? (
@@ -519,7 +525,7 @@ export function ImageResults({
                         <Button
                           variant="outline"
                           size="sm"
-                          className="h-7 rounded-md px-2.5 text-xs"
+                          className="h-7 shrink-0 rounded-md px-2.5 text-xs"
                           onClick={() => onContinueEdit(selectedConversation.id, image)}
                         >
                           <Sparkles className="size-3" />
@@ -594,6 +600,14 @@ function getImageAspectClass(size: string) {
   if (size === "4:3") return "aspect-[4/3]";
   if (size === "3:4") return "aspect-[3/4]";
   return "aspect-[4/3]";
+}
+
+function getSingleImageMaxWidthClass(size: string) {
+  if (size === "9:16") return "max-w-[420px]";
+  if (size === "3:4") return "max-w-[560px]";
+  if (size === "1:1") return "max-w-[620px]";
+  if (size === "16:9") return "max-w-[840px]";
+  return "max-w-[720px]";
 }
 
 function getStoredImageSrc(image: StoredImage) {

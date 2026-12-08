@@ -93,6 +93,27 @@ class FakeChannelService:
         self.internal_pool_checked = True
         return True
 
+    def list_available_image_models(
+        self,
+        *,
+        personal_channel: object = None,
+        owner_user_id: str = "",
+    ) -> dict[str, object]:
+        if isinstance(personal_channel, dict) and personal_channel.get("enabled"):
+            models = list(personal_channel.get("models") or [])
+            return {
+                "models": models,
+                "default_model": models[0] if models else "gpt-image-2",
+                "configured_default_model": "",
+                "source": "personal_channel",
+            }
+        return {
+            "models": ["gpt-image-2"],
+            "default_model": "gpt-image-2",
+            "configured_default_model": "",
+            "source": "global_channels",
+        }
+
 
 class PersonalImageChannelApiTests(unittest.TestCase):
     def test_admin_stream_generation_uses_external_channel(self) -> None:
@@ -306,6 +327,30 @@ class PersonalImageChannelApiTests(unittest.TestCase):
         self.assertEqual(len(channels.edit_calls), 1)
         self.assertEqual(record_calls[0]["channel"], "个人渠道/Mine")
         self.assertEqual(record_calls[0]["quota_cost"], 0)
+
+    def test_personal_user_image_models_endpoint_returns_personal_channel_models(self) -> None:
+        app = FastAPI()
+        app.include_router(api_ai.create_router())
+        auth = FakeAuthService()
+        channels = FakeChannelService()
+
+        with (
+            mock.patch.object(api_support, "auth_service", auth),
+            mock.patch.object(api_ai, "auth_service", auth),
+            mock.patch.object(api_ai, "channel_service", channels),
+        ):
+            response = TestClient(app).get(
+                "/api/image/models",
+                headers={"Authorization": "Bearer user-token"},
+            )
+
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(payload["source"], "personal_channel")
+        self.assertEqual(payload["models"], ["gpt-image-2"])
+        self.assertEqual(payload["default_model"], "gpt-image-2")
+        self.assertNotIn("api_key", payload)
+        self.assertNotIn("base_url", payload)
 
 
 if __name__ == "__main__":

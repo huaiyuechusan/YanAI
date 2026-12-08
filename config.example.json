@@ -42,6 +42,7 @@
   "linuxdo_client_id": "",
   "linuxdo_client_secret": "",
   "linuxdo_minimum_trust_level": 0,
+  "default_image_model": "gpt-image-2",
   "image_model_mappings": {
     "gpt-image-2": "gpt-5-5",
     "codex-gpt-image-2": "codex-gpt-image-2"

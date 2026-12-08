@@ -448,6 +448,11 @@ async function sharePromptPayload(payload: PromptLibraryPayload) {
 type ImageComposerProps = {
   mode: ImageConversationMode;
   prompt: string;
+  model: string;
+  defaultModel: string;
+  modelOptions: string[];
+  modelSource?: string;
+  isLoadingModels?: boolean;
   imageCount: string;
   imageSize: string;
   availableQuota: string;
@@ -457,6 +462,7 @@ type ImageComposerProps = {
   fileInputRef: RefObject<HTMLInputElement | null>;
   onModeChange: (value: ImageConversationMode) => void;
   onPromptChange: (value: string) => void;
+  onModelChange: (value: string) => void;
   onImageCountChange: (value: string) => void;
   onImageSizeChange: (value: string) => void;
   onSubmit: () => void | Promise<void>;
@@ -477,6 +483,11 @@ const imageSizeOptions = [
 export function ImageComposer({
   mode,
   prompt,
+  model,
+  defaultModel,
+  modelOptions,
+  modelSource,
+  isLoadingModels = false,
   imageCount,
   imageSize,
   activeTaskCount,
@@ -485,6 +496,7 @@ export function ImageComposer({
   fileInputRef,
   onModeChange,
   onPromptChange,
+  onModelChange,
   onImageCountChange,
   onImageSizeChange,
   onSubmit,
@@ -495,6 +507,8 @@ export function ImageComposer({
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const [isSizeMenuOpen, setIsSizeMenuOpen] = useState(false);
+  const [isModelMenuOpen, setIsModelMenuOpen] = useState(false);
+  const [modelQuery, setModelQuery] = useState("");
   const [isQuickPresetOpen, setIsQuickPresetOpen] = useState(false);
   const [isPromptLibraryOpen, setIsPromptLibraryOpen] = useState(false);
   const [bananaPromptStatus, setBananaPromptStatus] = useState<BananaPromptStatus>("idle");
@@ -510,6 +524,14 @@ export function ImageComposer({
   );
 
   const activeSizeOption = imageSizeOptions.find((option) => option.value === imageSize) || imageSizeOptions[0];
+  const displayModel = (model || defaultModel || modelOptions[0] || "gpt-image-2").trim() || "gpt-image-2";
+  const filteredModelOptions = useMemo(() => {
+    const query = modelQuery.trim().toLowerCase();
+    if (!query) {
+      return modelOptions;
+    }
+    return modelOptions.filter((option) => option.toLowerCase().includes(query));
+  }, [modelOptions, modelQuery]);
 
   const quickPromptItems = useMemo(() => {
     const selected = sortPromptItems(bananaPrompts.filter((item) => item.quick_access)).slice(0, QUICK_PROMPT_COUNT);
@@ -973,15 +995,110 @@ export function ImageComposer({
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {activeTaskCount > 0 ? (
               <span className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#feece8] px-2.5 text-xs font-medium tabular-nums text-[#b42d19]">
                 <LoaderCircle className="size-3.5 animate-spin" />
                 {activeTaskCount} 进行中
               </span>
-            ) : (
-              <span className="hidden font-mono text-[11px] text-muted-foreground md:inline-block">gpt-image-2</span>
-            )}
+            ) : null}
+
+            {/* Model Selector Popover */}
+            <Popover
+              open={isModelMenuOpen}
+              onOpenChange={(open) => {
+                setIsModelMenuOpen(open);
+                if (!open) {
+                  setModelQuery("");
+                }
+              }}
+            >
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className="inline-flex h-8 max-w-[180px] cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:border-[var(--yan-border-strong)] hover:bg-secondary sm:max-w-[230px]"
+                  aria-label="选择生图模型"
+                  title={displayModel}
+                >
+                  <span className="truncate font-mono text-[11px]">
+                    {isLoadingModels && modelOptions.length === 0 ? "加载模型..." : displayModel}
+                  </span>
+                  <ChevronDown className="size-3 shrink-0 text-muted-foreground" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="end" side="top" sideOffset={8} className="w-64 p-2">
+                <div className="mb-1.5 flex items-center justify-between gap-2 px-1.5">
+                  <span className="text-xs font-semibold text-foreground">选择生图模型</span>
+                  <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                    {modelSource === "personal_channel" ? "个人渠道 · " : ""}
+                    {modelOptions.length} 个可用
+                  </span>
+                </div>
+                {modelOptions.length > 8 ? (
+                  <div className="relative mb-1.5">
+                    <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                    <input
+                      value={modelQuery}
+                      onChange={(event) => setModelQuery(event.target.value)}
+                      placeholder="搜索模型名"
+                      aria-label="搜索生图模型"
+                      className="h-8 w-full rounded-lg border border-input bg-background pr-2.5 pl-8 font-mono text-xs text-foreground outline-none transition-colors placeholder:font-sans placeholder:text-muted-foreground focus:border-primary focus:bg-card"
+                    />
+                  </div>
+                ) : null}
+                {isLoadingModels ? (
+                  <div className="flex items-center justify-center gap-2 py-5 text-xs text-muted-foreground">
+                    <LoaderCircle className="size-3.5 animate-spin" />
+                    正在加载渠道模型...
+                  </div>
+                ) : filteredModelOptions.length === 0 ? (
+                  <div className="px-2 py-4 text-center text-xs leading-5 text-muted-foreground">
+                    {modelOptions.length === 0 ? "当前暂无已启用渠道的可用模型" : "没有匹配的模型"}
+                  </div>
+                ) : (
+                  <div className="max-h-60 space-y-0.5 overflow-y-auto">
+                    {filteredModelOptions.map((option) => {
+                      const active = option === displayModel;
+                      const isDefault = option === defaultModel;
+                      return (
+                        <button
+                          key={option}
+                          type="button"
+                          onClick={() => {
+                            onModelChange(option);
+                            setIsModelMenuOpen(false);
+                            setModelQuery("");
+                          }}
+                          className={cn(
+                            "flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors",
+                            active ? "bg-primary font-medium text-primary-foreground" : "text-foreground hover:bg-secondary",
+                          )}
+                        >
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            <span className="truncate font-mono text-[11px]" title={option}>
+                              {option}
+                            </span>
+                            {isDefault ? (
+                              <span
+                                className={cn(
+                                  "shrink-0 rounded px-1 py-0.5 text-[10px] leading-none",
+                                  active
+                                    ? "bg-primary-foreground/15 text-primary-foreground"
+                                    : "bg-secondary text-muted-foreground",
+                                )}
+                              >
+                                默认
+                              </span>
+                            ) : null}
+                          </span>
+                          {active ? <Check className="size-3.5 shrink-0" /> : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </PopoverContent>
+            </Popover>
 
             <Button
               type="button"

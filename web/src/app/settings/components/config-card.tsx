@@ -8,16 +8,21 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import webConfig from "@/constants/common-env";
-import { testProxy, type ProxyTestResult } from "@/lib/api";
+import { fetchImageModels, testProxy, type ProxyTestResult } from "@/lib/api";
 
 import { useSettingsStore } from "../store";
+
+const AUTO_DEFAULT_IMAGE_MODEL = "__auto__";
 
 export function ConfigCard() {
   const [isTestingProxy, setIsTestingProxy] = useState(false);
   const [proxyTestResult, setProxyTestResult] = useState<ProxyTestResult | null>(null);
   const [whitelistDraft, setWhitelistDraft] = useState("");
+  const [availableImageModels, setAvailableImageModels] = useState<string[]>([]);
+  const [isLoadingImageModels, setIsLoadingImageModels] = useState(true);
   const logLevelOptions = ["debug", "info", "warning", "error"];
   const config = useSettingsStore((state) => state.config);
   const isLoadingConfig = useSettingsStore((state) => state.isLoadingConfig);
@@ -30,15 +35,47 @@ export function ConfigCard() {
   const patchConfig = useSettingsStore((state) => state.patchConfig);
   const setProxy = useSettingsStore((state) => state.setProxy);
   const setBaseUrl = useSettingsStore((state) => state.setBaseUrl);
+  const setDefaultImageModel = useSettingsStore((state) => state.setDefaultImageModel);
   const setGptImage2ModelSlug = useSettingsStore((state) => state.setGptImage2ModelSlug);
   const saveConfig = useSettingsStore((state) => state.saveConfig);
   const apiBase = webConfig.apiUrl.replace(/\/$/, "") || (typeof window !== "undefined" ? window.location.origin : "");
   const linuxDoCallbackUrl = `${apiBase}/oauth/linuxdo`;
   const whitelistText = Array.isArray(config?.email_domain_whitelist) ? config.email_domain_whitelist.join("\n") : "";
+  const configuredDefaultModel = String(config?.default_image_model || "").trim();
+  const hasUnavailableConfiguredDefault = Boolean(
+    configuredDefaultModel && !availableImageModels.includes(configuredDefaultModel),
+  );
 
   useEffect(() => {
     setWhitelistDraft(whitelistText);
   }, [whitelistText]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadModels = async () => {
+      setIsLoadingImageModels(true);
+      try {
+        const data = await fetchImageModels();
+        if (!cancelled) {
+          setAvailableImageModels(Array.isArray(data.models) ? data.models : []);
+        }
+      } catch {
+        if (!cancelled) {
+          setAvailableImageModels([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoadingImageModels(false);
+        }
+      }
+    };
+
+    void loadModels();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const parseWhitelistDraft = () =>
     whitelistDraft
@@ -171,6 +208,40 @@ export function ConfigCard() {
             <p className="text-xs text-muted-foreground">自动删除多少天前的本地图片。</p>
           </div>
           <div className="space-y-1.5">
+            <label className="text-sm font-medium text-foreground">默认生图模型</label>
+            <Select
+              value={configuredDefaultModel || AUTO_DEFAULT_IMAGE_MODEL}
+              onValueChange={(value) => setDefaultImageModel(value === AUTO_DEFAULT_IMAGE_MODEL ? "" : value)}
+            >
+              <SelectTrigger
+                aria-label="默认生图模型"
+                className={configuredDefaultModel ? "font-mono text-xs" : "text-sm"}
+              >
+                <SelectValue placeholder={isLoadingImageModels ? "正在加载渠道模型..." : "选择默认生图模型"} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={AUTO_DEFAULT_IMAGE_MODEL}>自动选择（优先渠道首个可用模型）</SelectItem>
+                {hasUnavailableConfiguredDefault ? (
+                  <SelectItem value={configuredDefaultModel} className="font-mono text-xs">
+                    {configuredDefaultModel}（当前未在已启用渠道中）
+                  </SelectItem>
+                ) : null}
+                {availableImageModels.map((model) => (
+                  <SelectItem key={model} value={model} className="font-mono text-xs">
+                    {model}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              {isLoadingImageModels
+                ? "正在读取已启用渠道的可用模型列表…"
+                : availableImageModels.length > 0
+                  ? `画图页面默认选中的模型，共 ${availableImageModels.length} 个来自已启用渠道的可选模型。`
+                  : "当前暂无已启用渠道的可用模型，请先在「渠道管理」启用渠道并配置模型。"}
+            </p>
+          </div>
+          <div className="space-y-1.5">
             <label className="text-sm font-medium text-foreground">gpt-image-2 底层模型</label>
             <Input
               value={String(config?.image_model_mappings?.["gpt-image-2"] || "")}
@@ -178,7 +249,7 @@ export function ConfigCard() {
               placeholder="gpt-5-5"
               className="font-mono"
             />
-            <p className="text-xs text-muted-foreground">内置账号池调用 ChatGPT 图片链路时使用的上游模型 slug。</p>
+            <p className="text-xs text-muted-foreground">仅用于内置账号池调用 ChatGPT 图片链路时映射上游模型 slug。</p>
           </div>
           <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-secondary/30 px-4 py-3 text-sm text-foreground">
             <Checkbox

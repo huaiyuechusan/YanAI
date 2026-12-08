@@ -21,6 +21,7 @@ DEFAULT_ADMIN_EMAIL = "admin@163.com"
 DEFAULT_SYSTEM_ANNOUNCEMENT_TITLE = "系统公告"
 MAX_SYSTEM_ANNOUNCEMENT_TITLE_LENGTH = 120
 MAX_SYSTEM_ANNOUNCEMENT_CONTENT_LENGTH = 20000
+MAX_DEFAULT_IMAGE_MODEL_LENGTH = 128
 SYSTEM_SETTING_SECRET_KEYS = {
     "auth-key",
     "smtp_password",
@@ -62,6 +63,7 @@ ALLOWED_SETTINGS_UPDATE_KEYS = {
     "linuxdo_client_id",
     "linuxdo_client_secret",
     "linuxdo_minimum_trust_level",
+    "default_image_model",
     "image_model_mappings",
     "refresh_account_interval_minute",
     "account_lease_ttl_seconds",
@@ -526,6 +528,10 @@ class ConfigStore:
         ).strip().rstrip("/")
 
     @property
+    def default_image_model(self) -> str:
+        return str(self._get_config_value("default_image_model") or "").strip()
+
+    @property
     def image_model_mappings(self) -> dict[str, str]:
         defaults = {
             "gpt-image-2": "gpt-5-5",
@@ -580,6 +586,7 @@ class ConfigStore:
         data["linuxdo_client_id"] = self.linuxdo_client_id
         data["linuxdo_minimum_trust_level"] = self.linuxdo_minimum_trust_level
         data["linuxdo_client_secret_set"] = bool(self.linuxdo_client_secret)
+        data["default_image_model"] = self.default_image_model
         data["image_model_mappings"] = self.image_model_mappings
         data["system_announcement_enabled"] = self.system_announcement_enabled
         data["system_announcement_title"] = self.system_announcement_title
@@ -610,6 +617,13 @@ class ConfigStore:
                 updates.pop(secret_key, None)
         if "email_domain_whitelist" in updates:
             updates["email_domain_whitelist"] = _clean_list(updates.get("email_domain_whitelist"))
+        if "default_image_model" in updates:
+            default_image_model = str(updates.get("default_image_model") or "").strip()
+            if len(default_image_model) > MAX_DEFAULT_IMAGE_MODEL_LENGTH:
+                raise ValueError(
+                    f"default_image_model cannot exceed {MAX_DEFAULT_IMAGE_MODEL_LENGTH} characters"
+                )
+            updates["default_image_model"] = default_image_model
         prev_announcement_enabled = self.system_announcement_enabled
         prev_announcement_title = self.system_announcement_title
         prev_announcement_content = self.system_announcement_content

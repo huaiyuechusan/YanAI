@@ -4,7 +4,7 @@ import { clearStoredAuthSession, getStoredAuthKey } from "@/store/auth";
 
 export type AccountType = "Free" | "Plus" | "ProLite" | "Pro" | "Team";
 export type AccountStatus = "正常" | "限流" | "异常" | "禁用";
-export type ImageModel = "gpt-image-2" | "codex-gpt-image-2";
+export type ImageModel = string;
 export type AuthRole = "admin" | "user";
 
 export type CredentialPreview = {
@@ -99,6 +99,7 @@ export type SettingsConfig = {
   linuxdo_client_secret?: string;
   linuxdo_client_secret_set?: boolean;
   linuxdo_minimum_trust_level?: number | string;
+  default_image_model?: string;
   image_model_mappings?: Record<string, string>;
   refresh_account_interval_minute?: number | string;
   image_retention_days?: number | string;
@@ -283,6 +284,13 @@ export type LogListResponse = {
 export type ImageResponse = {
   created: number;
   data: Array<{ b64_json?: string; url?: string; revised_prompt?: string }>;
+};
+
+export type AvailableImageModelsResponse = {
+  models: string[];
+  default_model: string;
+  configured_default_model: string;
+  source: "personal_channel" | "global_channels" | string;
 };
 
 type ImageStreamChunk = {
@@ -649,6 +657,10 @@ export async function updateAccount(
       ...updates,
     },
   });
+}
+
+export async function fetchImageModels() {
+  return httpRequest<AvailableImageModelsResponse>("/api/image/models");
 }
 
 export async function generateImage(prompt: string, model?: ImageModel, size?: string) {

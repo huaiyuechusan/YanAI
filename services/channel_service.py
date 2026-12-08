@@ -17,7 +17,7 @@ from services.repositories.base import RepositoryProvider
 from services.repositories.storage_adapter import RepositoryStorageAdapter
 from services.storage.base import StorageBackend
 from utils.helper import IMAGE_MODELS
-from utils.model_catalog import DEFAULT_INTERNAL_MODELS
+from utils.model_catalog import DEFAULT_INTERNAL_MODELS, INTERNAL_IMAGE_MODELS
 from utils.url_security import validate_public_http_url
 
 INTERNAL_POOL_ENABLED_KEY = "internal_pool_enabled"
@@ -299,6 +299,12 @@ class ChannelService:
         except (TypeError, ValueError):
             return DEFAULT_INTERNAL_POOL_PRIORITY
 
+    def _default_image_model_setting(self) -> str:
+        raw = getattr(self.config_store, "default_image_model", None)
+        if not isinstance(raw, str):
+            raw = self.config_store.get().get("default_image_model")
+        return _clean(raw)
+
     def _image_model_mappings(self) -> dict[str, str]:
         defaults = {
             "gpt-image-2": "gpt-5-5",
@@ -462,6 +468,73 @@ class ChannelService:
         if channel.get("_personal_channel"):
             return f"个人渠道/{name or 'personal'}"
         return name or "external_channel"
+
+    def list_available_image_models(
+            self,
+            *,
+            personal_channel: object = None,
+            owner_user_id: str = "",
+    ) -> dict[str, object]:
+        if isinstance(personal_channel, dict) and _bool(personal_channel.get("enabled"), False):
+            personal = self._normalize_personal_channel(
+                personal_channel,
+                owner_user_id=owner_user_id,
+                require_enabled=True,
+            )
+            models = _dedupe_models(_normalize_models(personal.get("models"))) if personal is not None else []
+            source = "personal_channel"
+        else:
+            enabled_entries: list[tuple[int, int, list[str]]] = []
+            with self._lock:
+                for channel in self._current_channels():
+                    if not bool(channel.get("enabled", True)):
+                        continue
+                    enabled_entries.append((
+                        int(channel.get("priority") or 0),
+                        int(channel.get("weight") or 1),
+                        _normalize_models(channel.get("models")),
+                    ))
+            if self.is_internal_pool_enabled():
+                enabled_entries.append((
+                    self._internal_pool_priority(),
+                    self._internal_pool_weight(),
+                    list(INTERNAL_IMAGE_MODELS),
+                ))
+            enabled_entries.sort(key=lambda item: (item[0], item[1]), reverse=True)
+            flattened: list[str] = []
+            for _, _, channel_models in enabled_entries:
+                flattened.extend(channel_models)
+            models = _dedupe_models(flattened)
+            source = "global_channels"
+
+        configured_default = self._default_image_model_setting()
+        if configured_default and configured_default in models:
+            default_model = configured_default
+        elif "gpt-image-2" in models:
+            default_model = "gpt-image-2"
+        elif models:
+            default_model = models[0]
+        else:
+            default_model = configured_default or "gpt-image-2"
+
+        return {
+            "models": models,
+            "default_model": default_model,
+            "configured_default_model": configured_default,
+            "source": source,
+        }
+
+    def resolve_default_image_model(
+            self,
+            *,
+            personal_channel: object = None,
+            owner_user_id: str = "",
+    ) -> str:
+        summary = self.list_available_image_models(
+            personal_channel=personal_channel,
+            owner_user_id=owner_user_id,
+        )
+        return _clean(summary.get("default_model")) or "gpt-image-2"
 
     def list_channels(self, include_internal: bool = True) -> list[dict[str, object]]:
         with self._lock:
@@ -886,12 +959,17 @@ class ChannelService:
         return bool(self._enabled_external_channels(model))
 
     def call_generation(self, payload: dict[str, Any]) -> tuple[dict[str, Any], str] | None:
-        model = _clean(payload.get("model")) or "gpt-image-2"
+        owner_user_id = _clean(payload.get("_owner_user_id"))
+        personal_channel = payload.get("_personal_image_channel")
+        model = _clean(payload.get("model")) or self.resolve_default_image_model(
+            personal_channel=personal_channel,
+            owner_user_id=owner_user_id,
+        )
         errors: list[str] = []
         personal_error = self._personal_channel_error(
             model,
-            payload.get("_personal_image_channel"),
-            owner_user_id=_clean(payload.get("_owner_user_id")),
+            personal_channel,
+            owner_user_id=owner_user_id,
         )
         if personal_error:
             self._mark_personal_channel_error(payload, personal_error)
@@ -923,12 +1001,17 @@ class ChannelService:
         return None
 
     def call_edit(self, payload: dict[str, Any]) -> tuple[dict[str, Any], str] | None:
-        model = _clean(payload.get("model")) or "gpt-image-2"
+        owner_user_id = _clean(payload.get("_owner_user_id"))
+        personal_channel = payload.get("_personal_image_channel")
+        model = _clean(payload.get("model")) or self.resolve_default_image_model(
+            personal_channel=personal_channel,
+            owner_user_id=owner_user_id,
+        )
         errors: list[str] = []
         personal_error = self._personal_channel_error(
             model,
-            payload.get("_personal_image_channel"),
-            owner_user_id=_clean(payload.get("_owner_user_id")),
+            personal_channel,
+            owner_user_id=owner_user_id,
         )
         if personal_error:
             self._mark_personal_channel_error(payload, personal_error)

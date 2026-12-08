@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from api.support import require_identity, resolve_image_base_url
 from services.auth_service import auth_service
 from services.channel_service import channel_service
+from services.config import config
 from services.image_service import record_image_result
 from services.log_service import LoggedCall, SSE_RESPONSE_HEADERS
 from services.observability import request_id_from_request
@@ -30,7 +31,7 @@ MAX_EDIT_UPLOAD_BYTES = 20 * 1024 * 1024
 
 class ImageGenerationRequest(BaseModel):
     prompt: str = Field(..., min_length=1)
-    model: str = "gpt-image-2"
+    model: str | None = None
     n: int = Field(default=1, ge=1, le=4)
     size: str | None = None
     response_format: str = "url"
@@ -87,20 +88,57 @@ def create_router() -> APIRouter:
             raise HTTPException(status_code=429, detail={"error": str(exc)}) from exc
         return reservation_id
 
-    def attach_personal_image_channel(identity: dict[str, object], payload: dict[str, object], model: str | None) -> bool:
+    def load_personal_image_channel(identity: dict[str, object]) -> tuple[str, object]:
+        if identity.get("role") != "user":
+            return "", None
+        user_id = str(identity.get("id") or "")
+        try:
+            personal_channel = auth_service.get_user_image_channel_config(
+                user_id,
+                include_api_key=True,
+            )
+        except ValueError:
+            personal_channel = None
+        return user_id, personal_channel
+
+    def resolve_requested_image_model(
+            raw_model: str | None,
+            personal_channel: object = None,
+            *,
+            owner_user_id: str = "",
+    ) -> str:
+        cleaned = str(raw_model or "").strip()
+        if cleaned:
+            return cleaned
+        resolver = getattr(channel_service, "resolve_default_image_model", None)
+        if callable(resolver):
+            resolved = str(
+                resolver(
+                    personal_channel=personal_channel,
+                    owner_user_id=owner_user_id,
+                )
+                or ""
+            ).strip()
+            if resolved:
+                return resolved
+        return config.default_image_model or "gpt-image-2"
+
+    def attach_personal_image_channel(
+            identity: dict[str, object],
+            payload: dict[str, object],
+            model: str | None,
+            *,
+            owner_user_id: str = "",
+            personal_channel: object = None,
+    ) -> bool:
         if identity.get("role") != "user":
             return False
-        user_id = str(identity.get("id") or "")
-        personal_channel = auth_service.get_user_image_channel_config(
-            user_id,
-            include_api_key=True,
-        )
-        payload["_owner_user_id"] = user_id
+        payload["_owner_user_id"] = owner_user_id
         payload["_personal_image_channel"] = personal_channel
         return channel_service.has_usable_personal_channel(
             model,
             personal_channel,
-            owner_user_id=user_id,
+            owner_user_id=owner_user_id,
         )
 
     def finalize_quota(request_id: str | None, count: int) -> None:
@@ -190,7 +228,7 @@ def create_router() -> APIRouter:
             if attempted:
                 message = f"外部生图渠道调用失败，内置账号池已禁用：{external_error or '上游未返回图片'}"
             else:
-                model = str(payload.get("model") or "gpt-image-2")
+                model = str(payload.get("model") or config.default_image_model or "gpt-image-2")
                 message = f"内置账号池已禁用，未找到支持模型 {model} 的已启用外部渠道，请检查渠道开关和模型配置"
             call.log("渠道调用失败", status="failed", error=message)
             raise HTTPException(
@@ -212,6 +250,16 @@ def create_router() -> APIRouter:
         if str(channel or "").startswith("个人渠道/"):
             return 0
         return 1
+
+    @router.get("/api/image/models")
+    async def list_image_models(authorization: str | None = Header(default=None)):
+        identity = require_identity(authorization)
+        owner_user_id, personal_channel = load_personal_image_channel(identity)
+        return await run_in_threadpool(
+            channel_service.list_available_image_models,
+            personal_channel=personal_channel,
+            owner_user_id=owner_user_id,
+        )
 
     @router.get("/v1/models")
     async def list_models(authorization: str | None = Header(default=None)):
@@ -238,13 +286,26 @@ def create_router() -> APIRouter:
             if body.stream:
                 raise HTTPException(status_code=400, detail={"error": "stream is not supported for personal image tasks"})
         request_id = request_id_from_request(request)
+        owner_user_id, personal_channel = load_personal_image_channel(identity)
+        effective_model = resolve_requested_image_model(
+            body.model,
+            personal_channel,
+            owner_user_id=owner_user_id,
+        )
         payload = body.model_dump(mode="python")
+        payload["model"] = effective_model
         payload["base_url"] = resolve_image_base_url(request)
         payload["request_id"] = request_id
         payload["_image_storage_identity"] = identity
-        use_personal_quota_free = attach_personal_image_channel(identity, payload, body.model)
+        use_personal_quota_free = attach_personal_image_channel(
+            identity,
+            payload,
+            effective_model,
+            owner_user_id=owner_user_id,
+            personal_channel=personal_channel,
+        )
         quota_request_id = None if use_personal_quota_free else reserve_image_quota(identity, int(body.n or 1))
-        call = LoggedCall(identity, "/v1/images/generations", body.model, "文生图", request_id=request_id)
+        call = LoggedCall(identity, "/v1/images/generations", effective_model, "文生图", request_id=request_id)
         try:
             routed = await run_in_threadpool(channel_service.call_generation, payload)
             if routed is not None:
@@ -255,7 +316,7 @@ def create_router() -> APIRouter:
                     result,
                     prompt=body.prompt,
                     mode="generate",
-                    model=body.model,
+                    model=effective_model,
                     size=body.size,
                     channel=channel_name,
                     request_id=request_id,
@@ -273,7 +334,7 @@ def create_router() -> APIRouter:
                     identity,
                     prompt=body.prompt,
                     mode="generate",
-                    model=body.model,
+                    model=effective_model,
                     size=body.size,
                     channel="internal_pool",
                     request_id=request_id,
@@ -286,7 +347,7 @@ def create_router() -> APIRouter:
                     result,
                     prompt=body.prompt,
                     mode="generate",
-                    model=body.model,
+                    model=effective_model,
                     size=body.size,
                     channel="internal_pool",
                     request_id=request_id,
@@ -305,7 +366,7 @@ def create_router() -> APIRouter:
             image: list[UploadFile] | None = File(default=None),
             image_list: list[UploadFile] | None = File(default=None, alias="image[]"),
             prompt: str = Form(...),
-            model: str = Form(default="gpt-image-2"),
+            model: str | None = Form(default=None),
             n: int = Form(default=1),
             size: str | None = Form(default=None),
             response_format: str = Form(default="url"),
@@ -335,10 +396,16 @@ def create_router() -> APIRouter:
                 raise HTTPException(status_code=400, detail={"error": "image file is empty"})
             images.append((image_data, upload.filename or "image.png", upload.content_type or "image/png"))
         request_id = request_id_from_request(request)
+        owner_user_id, personal_channel = load_personal_image_channel(identity)
+        effective_model = resolve_requested_image_model(
+            model,
+            personal_channel,
+            owner_user_id=owner_user_id,
+        )
         payload = {
             "prompt": prompt,
             "images": images,
-            "model": model,
+            "model": effective_model,
             "n": n,
             "size": size,
             "response_format": response_format,
@@ -347,9 +414,15 @@ def create_router() -> APIRouter:
             "request_id": request_id,
             "_image_storage_identity": identity,
         }
-        use_personal_quota_free = attach_personal_image_channel(identity, payload, model)
+        use_personal_quota_free = attach_personal_image_channel(
+            identity,
+            payload,
+            effective_model,
+            owner_user_id=owner_user_id,
+            personal_channel=personal_channel,
+        )
         quota_request_id = None if use_personal_quota_free else reserve_image_quota(identity, int(n or 1))
-        call = LoggedCall(identity, "/v1/images/edits", model, "图生图", request_id=request_id)
+        call = LoggedCall(identity, "/v1/images/edits", effective_model, "图生图", request_id=request_id)
         try:
             routed = await run_in_threadpool(channel_service.call_edit, payload)
             if routed is not None:
@@ -360,7 +433,7 @@ def create_router() -> APIRouter:
                     result,
                     prompt=prompt,
                     mode="edit",
-                    model=model,
+                    model=effective_model,
                     size=size,
                     channel=channel_name,
                     request_id=request_id,
@@ -378,7 +451,7 @@ def create_router() -> APIRouter:
                     identity,
                     prompt=prompt,
                     mode="edit",
-                    model=model,
+                    model=effective_model,
                     size=size,
                     channel="internal_pool",
                     request_id=request_id,
@@ -391,7 +464,7 @@ def create_router() -> APIRouter:
                     result,
                     prompt=prompt,
                     mode="edit",
-                    model=model,
+                    model=effective_model,
                     size=size,
                     channel="internal_pool",
                     request_id=request_id,

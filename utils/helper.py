@@ -10,8 +10,9 @@ from typing import Any, Iterator
 from curl_cffi import requests
 from fastapi import HTTPException
 from utils.log import logger
+from utils.model_catalog import INTERNAL_IMAGE_MODELS
 
-IMAGE_MODELS = {"gpt-image-2", "codex-gpt-image-2"}
+IMAGE_MODELS = set(INTERNAL_IMAGE_MODELS)
 OUTPUT_DIR = Path(__file__).resolve().parent / "output"
 
 

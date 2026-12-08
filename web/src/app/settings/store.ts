@@ -77,6 +77,7 @@ function normalizeConfig(config: SettingsConfig): SettingsConfig {
     system_announcement_title: typeof config.system_announcement_title === "string" ? config.system_announcement_title : "",
     system_announcement_content: typeof config.system_announcement_content === "string" ? config.system_announcement_content : "",
     system_announcement_updated_at: typeof config.system_announcement_updated_at === "string" ? config.system_announcement_updated_at : "",
+    default_image_model: typeof config.default_image_model === "string" ? config.default_image_model.trim() : "",
     image_model_mappings: {
       ...DEFAULT_IMAGE_MODEL_MAPPINGS,
       ...imageModelMappings,
@@ -149,6 +150,7 @@ type SettingsStore = {
   patchConfig: (updates: Partial<SettingsConfig>) => void;
   setProxy: (value: string) => void;
   setBaseUrl: (value: string) => void;
+  setDefaultImageModel: (value: string) => void;
   setGptImage2ModelSlug: (value: string) => void;
 
   loadRegister: (silent?: boolean) => Promise<void>;
@@ -275,6 +277,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
         auto_remove_rate_limited_accounts: Boolean(config.auto_remove_rate_limited_accounts),
         proxy: config.proxy.trim(),
         base_url: String(config.base_url || "").trim(),
+        default_image_model: String(config.default_image_model || "").trim(),
         image_model_mappings: {
           ...DEFAULT_IMAGE_MODEL_MAPPINGS,
           ...(config.image_model_mappings || {}),
@@ -388,6 +391,20 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
         config: {
           ...state.config,
           base_url: value,
+        },
+      };
+    });
+  },
+
+  setDefaultImageModel: (value) => {
+    set((state) => {
+      if (!state.config) {
+        return {};
+      }
+      return {
+        config: {
+          ...state.config,
+          default_image_model: value,
         },
       };
     });

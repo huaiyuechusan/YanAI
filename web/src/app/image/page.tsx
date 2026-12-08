@@ -21,7 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { editImage, fetchAccounts, fetchMe, generateImage, type Account } from "@/lib/api";
+import { editImage, fetchAccounts, fetchImageModels, fetchMe, generateImage, type Account } from "@/lib/api";
 import { resolveApiAssetUrl } from "@/lib/assets";
 import { useAuthGuard } from "@/lib/use-auth-guard";
 import {
@@ -45,7 +45,54 @@ import type { StoredAuthSession } from "@/store/auth";
 
 const ACTIVE_CONVERSATION_STORAGE_KEY = "chatgpt2api:image_active_conversation_id";
 const IMAGE_SIZE_STORAGE_KEY = "chatgpt2api:image_last_size";
+const IMAGE_MODEL_STORAGE_KEY = "chatgpt2api:image_last_model";
 const activeConversationQueueIds = new Set<string>();
+
+type StoredImageModelPreference = {
+  model: string;
+  baseDefault: string;
+};
+
+function readStoredModelPreference(storageKey: string): StoredImageModelPreference | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  const raw = window.localStorage.getItem(storageKey);
+  if (!raw) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(raw) as Partial<StoredImageModelPreference>;
+    if (typeof parsed.model === "string" && parsed.model.trim()) {
+      return {
+        model: parsed.model.trim(),
+        baseDefault: typeof parsed.baseDefault === "string" ? parsed.baseDefault.trim() : "",
+      };
+    }
+  } catch {
+    const trimmed = raw.trim();
+    if (trimmed) {
+      return { model: trimmed, baseDefault: "" };
+    }
+  }
+  return null;
+}
+
+function writeStoredModelPreference(storageKey: string, model: string, baseDefault: string) {
+  if (typeof window === "undefined") {
+    return;
+  }
+  const normalizedModel = model.trim();
+  const normalizedBaseDefault = baseDefault.trim();
+  if (!normalizedModel || normalizedModel === normalizedBaseDefault) {
+    window.localStorage.removeItem(storageKey);
+    return;
+  }
+  window.localStorage.setItem(
+    storageKey,
+    JSON.stringify({ model: normalizedModel, baseDefault: normalizedBaseDefault }),
+  );
+}
 
 type PreparedReferenceImage = {
   referenceImage: StoredReferenceImage;
@@ -224,7 +271,7 @@ function conversationMatchesQuery(conversation: ImageConversation, query: string
   return (
     conversation.title.toLowerCase().includes(normalizedQuery) ||
     conversation.turns.some((turn) =>
-      [turn.prompt, turn.mode, turn.status, turn.size].some((value) =>
+      [turn.prompt, turn.model, turn.mode, turn.status, turn.size].some((value) =>
         String(value || "").toLowerCase().includes(normalizedQuery),
       ),
     )
@@ -312,6 +359,11 @@ function ImagePageContent({ session }: { session: StoredAuthSession }) {
   const [imageCount, setImageCount] = useState("1");
   const [imageMode, setImageMode] = useState<ImageConversationMode>("generate");
   const [imageSize, setImageSize] = useState("");
+  const [availableModels, setAvailableModels] = useState<string[]>([]);
+  const [defaultModel, setDefaultModel] = useState("gpt-image-2");
+  const [selectedModel, setSelectedModel] = useState("");
+  const [modelSource, setModelSource] = useState<string>("global_channels");
+  const [isLoadingModels, setIsLoadingModels] = useState(true);
   const [isDesktopHistoryOpen, setIsDesktopHistoryOpen] = useState(false);
   const [isMobileHistoryOpen, setIsMobileHistoryOpen] = useState(false);
   const [referenceImageFiles, setReferenceImageFiles] = useState<File[]>([]);
@@ -334,6 +386,14 @@ function ImagePageContent({ session }: { session: StoredAuthSession }) {
   const imageSizeStorageKey = useMemo(
     () => getScopedStorageKey(IMAGE_SIZE_STORAGE_KEY, imageConversationOwnerKey),
     [imageConversationOwnerKey],
+  );
+  const imageModelStorageKey = useMemo(
+    () => getScopedStorageKey(IMAGE_MODEL_STORAGE_KEY, imageConversationOwnerKey),
+    [imageConversationOwnerKey],
+  );
+  const activeModel = useMemo(
+    () => (selectedModel || defaultModel || availableModels[0] || "gpt-image-2").trim() || "gpt-image-2",
+    [availableModels, defaultModel, selectedModel],
   );
   const parsedCount = useMemo(() => Math.max(1, Math.min(10, Number(imageCount) || 1)), [imageCount]);
   const selectedConversation = useMemo(
@@ -454,6 +514,71 @@ function ImagePageContent({ session }: { session: StoredAuthSession }) {
       setAvailableQuota((prev) => (prev === "加载中..." ? "--" : prev));
     }
   }, [isAdmin]);
+
+  const handleModelChange = useCallback(
+    (nextModel: string) => {
+      const cleaned = nextModel.trim();
+      if (!cleaned) {
+        return;
+      }
+      setSelectedModel(cleaned);
+      writeStoredModelPreference(imageModelStorageKey, cleaned, defaultModel);
+    },
+    [defaultModel, imageModelStorageKey],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const syncImageModels = async () => {
+      try {
+        const data = await fetchImageModels();
+        if (cancelled) {
+          return;
+        }
+        const models = Array.isArray(data.models)
+          ? data.models.map((item) => String(item || "").trim()).filter(Boolean)
+          : [];
+        const resolvedDefault = String(data.default_model || models[0] || "gpt-image-2").trim() || "gpt-image-2";
+        setAvailableModels(models);
+        setDefaultModel(resolvedDefault);
+        setModelSource(String(data.source || "global_channels"));
+
+        const storedPreference = readStoredModelPreference(imageModelStorageKey);
+        if (
+          storedPreference &&
+          storedPreference.baseDefault === resolvedDefault &&
+          (models.length === 0 || models.includes(storedPreference.model))
+        ) {
+          setSelectedModel(storedPreference.model);
+        } else {
+          if (storedPreference && typeof window !== "undefined") {
+            window.localStorage.removeItem(imageModelStorageKey);
+          }
+          setSelectedModel(resolvedDefault);
+        }
+      } catch {
+        if (!cancelled) {
+          setSelectedModel((current) => current || "gpt-image-2");
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoadingModels(false);
+        }
+      }
+    };
+
+    const handleFocus = () => {
+      void syncImageModels();
+    };
+
+    void syncImageModels();
+    window.addEventListener("focus", handleFocus);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [imageModelStorageKey]);
 
   useEffect(() => {
     if (didLoadQuotaRef.current) {
@@ -960,7 +1085,7 @@ function ImagePageContent({ session }: { session: StoredAuthSession }) {
     const draftTurn: ImageTurn = {
       id: turnId,
       prompt,
-      model: "gpt-image-2",
+      model: activeModel,
       mode: imageMode,
       referenceImages: imageMode === "edit" ? referenceImages : [],
       count: parsedCount,
@@ -1131,7 +1256,7 @@ function ImagePageContent({ session }: { session: StoredAuthSession }) {
           {/* Scrollable Gallery Canvas */}
           <div
             ref={resultsViewportRef}
-            className="min-h-0 flex-1 overflow-y-auto px-4 pt-6 pb-52 sm:px-6 lg:px-10"
+            className="min-h-0 flex-1 overflow-y-auto px-4 pt-6 pb-56 sm:px-6 lg:px-10"
           >
             <ImageResults
               selectedConversation={selectedConversation}
@@ -1143,11 +1268,16 @@ function ImagePageContent({ session }: { session: StoredAuthSession }) {
           </div>
 
           {/* Floating Bottom-Docked Prompt Composer */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-background via-background/92 to-transparent px-4 pt-8 pb-4 sm:px-6">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-background via-background/92 to-transparent px-4 pt-8 pb-4 sm:px-6 lg:px-10">
             <div className="pointer-events-auto">
               <ImageComposer
                 mode={imageMode}
                 prompt={imagePrompt}
+                model={activeModel}
+                defaultModel={defaultModel}
+                modelOptions={availableModels}
+                modelSource={modelSource}
+                isLoadingModels={isLoadingModels}
                 imageCount={imageCount}
                 imageSize={imageSize}
                 availableQuota={availableQuota}
@@ -1157,6 +1287,7 @@ function ImagePageContent({ session }: { session: StoredAuthSession }) {
                 fileInputRef={fileInputRef}
                 onModeChange={setImageMode}
                 onPromptChange={setImagePrompt}
+                onModelChange={handleModelChange}
                 onImageCountChange={setImageCount}
                 onImageSizeChange={setImageSize}
                 onSubmit={handleSubmit}

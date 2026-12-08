@@ -186,6 +186,45 @@ class ExternalImageChannelApiTests(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertIn("连接被上游重置", result["error"])
 
+    def test_image_models_endpoint_and_default_model_routing(self) -> None:
+        self.channels.update_channel(
+            "external",
+            {"models": ["gpt-image-2", "gpt-image-2.5", "gpt-image-2.6-sunburst"]},
+        )
+        self.channels.config_store.get.return_value = {
+            "internal_pool_enabled": False,
+            "default_image_model": "gpt-image-2.6-sunburst",
+        }
+
+        models_response = self.client.get("/api/image/models")
+        self.assertEqual(models_response.status_code, 200, models_response.text)
+        models_payload = models_response.json()
+        self.assertEqual(models_payload["models"], ["gpt-image-2", "gpt-image-2.5", "gpt-image-2.6-sunburst"])
+        self.assertEqual(models_payload["default_model"], "gpt-image-2.6-sunburst")
+        self.assertEqual(models_payload["configured_default_model"], "gpt-image-2.6-sunburst")
+
+        # Omitting model uses configured default_image_model
+        gen_default = self.client.post("/v1/images/generations", json={"prompt": "draw", "n": 1})
+        self.assertEqual(gen_default.status_code, 200, gen_default.text)
+        self.assertEqual(json.loads(self.requests[-1]["body"])["model"], "gpt-image-2.6-sunburst")
+
+        edit_default = self.client.post(
+            "/v1/images/edits",
+            data={"prompt": "edit", "n": "1"},
+            files={"image": ("input.png", b"image-bytes", "image/png")},
+        )
+        self.assertEqual(edit_default.status_code, 200, edit_default.text)
+        self.assertIn(b"gpt-image-2.6-sunburst", self.requests[-1]["body"])
+
+        # Explicit user-selected model overrides default
+        gen_explicit = self.image_request("generations", model="gpt-image-2.5")
+        self.assertEqual(gen_explicit.status_code, 200, gen_explicit.text)
+        self.assertEqual(json.loads(self.requests[-1]["body"])["model"], "gpt-image-2.5")
+
+        edit_explicit = self.image_request("edits", model="gpt-image-2.5")
+        self.assertEqual(edit_explicit.status_code, 200, edit_explicit.text)
+        self.assertIn(b"gpt-image-2.5", self.requests[-1]["body"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -802,6 +802,81 @@ class ModelServiceTest(unittest.TestCase):
         self.assertEqual(pricing["output_price_per_million"], 40)
         self.assertEqual(pricing["completion_ratio"], 8)
 
+    def test_available_image_models_respect_enabled_channels_and_default_setting(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            storage = JSONStorageBackend(Path(tmp_dir) / "accounts.json")
+            storage.save_channels(
+                [
+                    {
+                        "id": "disabled-channel",
+                        "name": "Disabled",
+                        "base_url": "https://disabled.example",
+                        "api_key": "sk-disabled",
+                        "models": ["disabled-only-model"],
+                        "priority": 100,
+                        "enabled": False,
+                    },
+                    {
+                        "id": "primary-channel",
+                        "name": "Primary",
+                        "base_url": "https://primary.example",
+                        "api_key": "sk-primary",
+                        "models": ["gpt-image-2", "gpt-image-2.5", "gpt-image-2.6-sunburst"],
+                        "priority": 10,
+                        "enabled": True,
+                    },
+                    {
+                        "id": "secondary-channel",
+                        "name": "Secondary",
+                        "base_url": "https://secondary.example",
+                        "api_key": "sk-secondary",
+                        "models": ["gpt-image-2.5", "flux-pro"],
+                        "priority": 5,
+                        "enabled": True,
+                    },
+                ]
+            )
+            config_store = FakeConfigStore()
+            config_store.data["internal_pool_enabled"] = False
+            config_store.data["default_image_model"] = "gpt-image-2.6-sunburst"
+            service = ChannelService(storage, config_store)
+
+            summary = service.list_available_image_models()
+            self.assertEqual(summary["source"], "global_channels")
+            self.assertEqual(
+                summary["models"],
+                ["gpt-image-2", "gpt-image-2.5", "gpt-image-2.6-sunburst", "flux-pro"],
+            )
+            self.assertEqual(summary["default_model"], "gpt-image-2.6-sunburst")
+            self.assertEqual(summary["configured_default_model"], "gpt-image-2.6-sunburst")
+
+            # Enabling internal pool appends only internal image models (not text-only models like gpt-5 or auto)
+            config_store.data["internal_pool_enabled"] = True
+            with_internal = service.list_available_image_models()
+            self.assertIn("codex-gpt-image-2", with_internal["models"])
+            self.assertNotIn("gpt-5", with_internal["models"])
+            self.assertNotIn("auto", with_internal["models"])
+
+            # If configured default is not available, fall back to gpt-image-2 or first model
+            config_store.data["default_image_model"] = "removed-model"
+            fallback = service.list_available_image_models()
+            self.assertEqual(fallback["default_model"], "gpt-image-2")
+
+            # Enabled personal channel overrides global channels and scopes default_model to personal models
+            personal = service.list_available_image_models(
+                personal_channel={
+                    "enabled": True,
+                    "name": "Mine",
+                    "base_url": "https://personal.example",
+                    "api_key": "sk-personal",
+                    "models": ["personal-image-v1", "personal-image-v2"],
+                },
+                owner_user_id="user-1",
+            )
+            self.assertEqual(personal["source"], "personal_channel")
+            self.assertEqual(personal["models"], ["personal-image-v1", "personal-image-v2"])
+            self.assertEqual(personal["default_model"], "personal-image-v1")
+
 
 if __name__ == "__main__":
     unittest.main()
